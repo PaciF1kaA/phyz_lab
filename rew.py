@@ -1388,6 +1388,47 @@ def get_visual_system_css(
             margin: 0.2rem 0;
         }}
 
+        .kip-equal-cards-grid {{
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--kip-gap);
+            margin-top: 0.75rem;
+            margin-bottom: 0.85rem;
+            align-items: stretch;
+        }}
+
+        .kip-equal-cards-grid--single {{
+            grid-template-columns: 1fr;
+        }}
+
+        .kip-equal-card {{
+            background-color: var(--kip-bg-card);
+            border: var(--kip-border-width) solid var(--kip-border);
+            border-radius: var(--kip-radius);
+            padding: var(--kip-card-pad);
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            min-width: 0;
+            height: 100%;
+        }}
+
+        .kip-equal-card-title {{
+            font-size: var(--kip-font-h4);
+            font-weight: 700;
+            line-height: 1.35;
+            color: var(--kip-text-primary);
+            margin: 0;
+        }}
+
+        .kip-equal-card-body {{
+            font-size: var(--kip-font-base);
+            line-height: var(--kip-line-height);
+            color: var(--kip-text-primary);
+            white-space: pre-line;
+            overflow-wrap: break-word;
+        }}
+
         .kip-equip-svg-wrap svg {{
             max-width: 100%;
             height: auto;
@@ -1634,6 +1675,9 @@ def get_visual_system_css(
             }}
             .kip-stage-steps {{
                 grid-template-columns: repeat(3, minmax(0, 1fr));
+            }}
+            .kip-equal-cards-grid {{
+                grid-template-columns: 1fr;
             }}
             .kip-equip-svg-wrap {{
                 justify-content: flex-start;
@@ -2323,15 +2367,6 @@ def render_3d_stand1_gradient(
         <style>
             * {{ box-sizing: border-box; }}
             body {{ margin: 0; overflow: hidden; background-color: {scene_bg_css}; font-family: sans-serif; }}
-            #hud {{
-                position: absolute; top: 10px; left: 10px; color: {hud_fg_css};
-                max-width: calc(100vw - 20px);
-                background: {hud_bg_css}; padding: 9px 12px;
-                border: {hud_border_css};
-                border-radius: 8px; border-left: 4px solid {border_col}; font-size: 12px;
-                pointer-events: none; z-index: 10; line-height: 1.42;
-                overflow-wrap: break-word; word-break: break-word;
-            }}
             #bottom-overlay {{
                 position: absolute; bottom: 8px; left: 10px; right: 10px;
                 display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
@@ -2357,9 +2392,7 @@ def render_3d_stand1_gradient(
             #fallback2d svg {{ max-width: 100%; height: auto; }}
             .hot-badge {{ color: {hot_badge_css}; font-weight: bold; }}
             .cold-badge {{ color: {cold_badge_css}; font-weight: bold; }}
-            #hud b {{ color: {hud_bold_css}; }}
             @media (max-width: 480px) {{
-                #hud {{ top: 8px; left: 8px; max-width: calc(100vw - 16px); padding: 7px 9px; font-size: 11px; line-height: 1.35; }}
                 #bottom-overlay {{ bottom: 6px; left: 8px; right: 8px; gap: 4px; }}
                 #legend, #hint {{ padding: 4px 8px; font-size: 10.5px; }}
             }}
@@ -2367,13 +2400,6 @@ def render_3d_stand1_gradient(
         {three_scripts}
     </head>
     <body>
-        <div id="hud">
-            <div>Термопара: <b>{sensor_title}</b></div>
-            <div>Горячий спай T_hot: <span class="hot-badge">{t_hot:.1f} °C</span> | Холодный спай T_cold: <span class="cold-badge">{t_cold:.1f} °C</span></div>
-            <div>ЭДС холостого хода E_ген: <b>{e_gen_str}</b> | S(T_hot): <b>{seebeck_str}</b></div>
-            <div>На приборе U_приб: <b>{u_meter_str}</b></div>
-            <div>Состояние цепи: <b>{fault_state}</b></div>
-        </div>
         <div id="bottom-overlay">
             <div id="legend">
                 🔴 Внизу: Горячий спай (T_hot) &nbsp;|&nbsp; 🔵 Вверху: Холодный спай (T_cold)
@@ -2709,15 +2735,6 @@ def render_3d_stand2_pair(
         <style>
             * {{ box-sizing: border-box; }}
             body {{ margin: 0; overflow: hidden; background-color: {scene_bg_css}; font-family: sans-serif; }}
-            #hud {{
-                position: absolute; top: 10px; left: 10px; color: {hud_fg_css};
-                max-width: calc(100vw - 20px);
-                background: {hud_bg_css}; padding: 9px 12px;
-                border: {hud_border_css};
-                border-radius: 8px; border-left: 4px solid {border_col}; font-size: 12px;
-                pointer-events: none; z-index: 10; line-height: 1.42;
-                overflow-wrap: break-word; word-break: break-word;
-            }}
             #bottom-overlay {{
                 position: absolute; bottom: 8px; left: 10px; right: 10px;
                 display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
@@ -2741,9 +2758,7 @@ def render_3d_stand2_pair(
                 background-color: {scene_bg_css}; color: {hud_fg_css};
             }}
             #fallback2d svg {{ max-width: 100%; height: auto; }}
-            #hud b {{ color: {hud_bold_css}; }}
             @media (max-width: 480px) {{
-                #hud {{ top: 8px; left: 8px; max-width: calc(100vw - 16px); padding: 7px 9px; font-size: 11px; line-height: 1.35; }}
                 #bottom-overlay {{ bottom: 6px; left: 8px; right: 8px; gap: 4px; }}
                 #legend, #hint {{ padding: 4px 8px; font-size: 10.5px; }}
             }}
@@ -2751,12 +2766,6 @@ def render_3d_stand2_pair(
         {three_scripts}
     </head>
     <body>
-        <div id="hud">
-            <div>Вольтметр U_приб: <b>{u_meter_str}</b> | E_ген: <b>{e_gen_mv:+.3f} мВ</b></div>
-            <div>Металл А: <b>{metal1_name}</b> | Металл В: <b>{metal2_name}</b></div>
-            <div>S_пары (~20 °C): <b>{s_pair:+.1f} мкВ/°C</b> | ΔT: <b>{delta_t:+.0f} °C</b></div>
-            <div>Состояние контура: <b>{fault_state}</b></div>
-        </div>
         <div id="bottom-overlay">
             <div id="legend">
                 🎛️ Вверху: Вольтметр &nbsp;|&nbsp; <span style="color:{col1_css};font-weight:bold;">■ Металл А</span> &nbsp;|&nbsp; <span style="color:{col2_css};font-weight:bold;">■ Металл В</span> &nbsp;|&nbsp; 🔴 Спай
@@ -3988,8 +3997,12 @@ def build_single_3d_showcase_canvas_html(
     theme_mode: str = "Светлая (дневная)",
 ) -> str:
     """
-    Компактная интерактивная 3D-сцена на HTML5 Canvas (вращение мышью или пальцем)
-    для витрины применений на Этапе 6 теории в единой палитре KIP Simulator.
+    Интерактивная 3D-сцена на HTML5 Canvas с настоящим 3D-проектированием и сортировкой граней
+    (вращение мышью или пальцем) для 4 практических применений из Этапа 6:
+    - 'thermocouple' (6.1. Измерение температуры — промышленная термопара в защитном чехле)
+    - 'thermopile'   (6.2. Измерение теплового излучения — термобатарея / термостолбик пирометра)
+    - 'teg'          (6.3. Термоэлектрический генератор — ТЭГ / РИТЭГ с радиатором и ветвями p–n)
+    - 'peltier'      (6.4. Термоэлектрическое охлаждение — модуль Пельтье «Морозко» с питанием I)
     """
     tk = _get_widget_theme_tokens(theme_mode)
     safe_title = html.escape(title)
@@ -4007,7 +4020,7 @@ def build_single_3d_showcase_canvas_html(
                 overflow: hidden;
             }}
             .box {{
-                position: relative; width: 100%; height: 185px;
+                position: relative; width: 100%; height: 205px;
                 background: {tk["bg"]}; border: 1px solid {tk["border_soft"]};
                 border-radius: 10px; overflow: hidden; cursor: grab; user-select: none;
             }}
@@ -4020,16 +4033,18 @@ def build_single_3d_showcase_canvas_html(
                 padding: 2px 8px; border-radius: 99px; pointer-events: none;
             }}
             .cap {{
-                position: absolute; bottom: 7px; left: 9px; right: 9px;
-                font-size: 11px; color: {tk["muted"]}; pointer-events: none;
+                position: absolute; bottom: 0; left: 0; right: 0;
+                padding: 6px 10px 7px 10px;
+                background: {tk["card"]}; border-top: 1px solid {tk["border_soft"]};
+                font-size: 11.5px; color: {tk["muted"]}; line-height: 1.3; pointer-events: none;
             }}
             .cap strong {{ color: {tk["text"]}; }}
         </style>
     </head>
     <body>
         <div class="box" id="dragBox">
-            <canvas id="cv3d" width="340" height="185"></canvas>
-            <div class="hint">↻ Вращайте</div>
+            <canvas id="cv3d" width="360" height="205"></canvas>
+            <div class="hint">↻ Вращайте 3D</div>
             <div class="cap"><strong>{safe_title}</strong> — {safe_sub}</div>
         </div>
         <script>
@@ -4038,13 +4053,13 @@ def build_single_3d_showcase_canvas_html(
                 const cv = document.getElementById("cv3d");
                 const kind = "{model_kind}";
                 const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-                const st = {{ yaw: 0.45, pitch: 0.24, drag: false, lx: 0, ly: 0 }};
+                const st = {{ yaw: 0.55, pitch: 0.36, drag: false, lx: 0, ly: 0 }};
 
                 const startDrag = (x, y) => {{ st.drag = true; st.lx = x; st.ly = y; }};
                 const moveDrag = (x, y) => {{
                     if (!st.drag) return;
-                    st.yaw += (x - st.lx) * 0.014;
-                    st.pitch = Math.max(-0.7, Math.min(0.7, st.pitch + (y - st.ly) * 0.01));
+                    st.yaw += (x - st.lx) * 0.015;
+                    st.pitch = Math.max(-1.05, Math.min(1.05, st.pitch + (y - st.ly) * 0.012));
                     st.lx = x; st.ly = y;
                     if (reduced) render();
                 }};
@@ -4059,24 +4074,101 @@ def build_single_3d_showcase_canvas_html(
                 }}, {{passive: true}});
                 box.addEventListener("touchend", () => {{ st.drag = false; }});
 
-                function proj(x, y, z, cx, cy) {{
-                    const cyw = Math.cos(st.yaw), syw = Math.sin(st.yaw);
+                function rot3(x, y, z) {{
+                    const cy = Math.cos(st.yaw), sy = Math.sin(st.yaw);
                     const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
-                    const x1 = x * cyw - z * syw;
-                    const z1 = x * syw + z * cyw;
+                    const x1 = x * cy - z * sy;
+                    const z1 = x * sy + z * cy;
                     const y2 = y * cp - z1 * sp;
                     const z2 = y * sp + z1 * cp;
-                    const sc = 260 / (260 + z2);
-                    return {{ x: cx + x1 * sc, y: cy + y2 * sc, z: z2 }};
+                    return [x1, y2, z2];
+                }}
+
+                function proj3(p, cx, cy) {{
+                    const sc = 310 / (310 + p[2]);
+                    return {{ x: cx + p[0] * sc, y: cy + p[1] * sc, z: p[2], sc: sc }};
+                }}
+
+                function shadeHex(hex, factor) {{
+                    const n = parseInt(hex.slice(1), 16);
+                    const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
+                    const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
+                    const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+                    return `rgb(${{r}},${{g}},${{b}})`;
+                }}
+
+                function addBox(items, x0, y0, z0, sx, sy, sz, hex, strokeCol) {{
+                    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+                    const pts = [
+                        [x0-hx, y0-hy, z0-hz], [x0+hx, y0-hy, z0-hz],
+                        [x0+hx, y0+hy, z0-hz], [x0-hx, y0+hy, z0-hz],
+                        [x0-hx, y0-hy, z0+hz], [x0+hx, y0-hy, z0+hz],
+                        [x0+hx, y0+hy, z0+hz], [x0-hx, y0+hy, z0+hz]
+                    ].map(v => rot3(v[0], v[1], v[2]));
+                    const faces = [
+                        {{ i:[0,1,2,3], f:0.86 }}, {{ i:[4,5,6,7], f:1.05 }},
+                        {{ i:[0,1,5,4], f:1.15 }}, {{ i:[2,3,7,6], f:0.70 }},
+                        {{ i:[1,2,6,5], f:0.95 }}, {{ i:[0,3,7,4], f:0.80 }}
+                    ];
+                    faces.forEach(fc => {{
+                        const zAvg = fc.i.reduce((s, k) => s + pts[k][2], 0) / 4;
+                        items.push({{
+                            type: "poly",
+                            z: zAvg,
+                            pts: fc.i.map(k => pts[k]),
+                            fill: shadeHex(hex, fc.f),
+                            stroke: strokeCol || "{tk["border_soft"]}"
+                        }});
+                    }});
+                }}
+
+                function addCylinder(items, x0, y0, z0, r, h, segs, axis, hex, strokeCol) {{
+                    const top = [], bot = [];
+                    for (let i = 0; i < segs; i++) {{
+                        const a = (i / segs) * Math.PI * 2;
+                        const ca = Math.cos(a) * r, sa = Math.sin(a) * r;
+                        if (axis === "y") {{
+                            top.push(rot3(x0 + ca, y0 - h/2, z0 + sa));
+                            bot.push(rot3(x0 + ca, y0 + h/2, z0 + sa));
+                        }} else {{
+                            top.push(rot3(x0 - h/2, y0 + ca, z0 + sa));
+                            bot.push(rot3(x0 + h/2, y0 + ca, z0 + sa));
+                        }}
+                    }}
+                    for (let i = 0; i < segs; i++) {{
+                        const ni = (i + 1) % segs;
+                        const quad = [top[i], top[ni], bot[ni], bot[i]];
+                        const zAvg = quad.reduce((s, p) => s + p[2], 0) / 4;
+                        const f = 0.78 + 0.28 * Math.cos((i / segs) * Math.PI * 2 - 0.6);
+                        items.push({{
+                            type: "poly", z: zAvg, pts: quad,
+                            fill: shadeHex(hex, f), stroke: strokeCol || "{tk["border_soft"]}"
+                        }});
+                    }}
+                    const zTop = top.reduce((s, p) => s + p[2], 0) / segs;
+                    const zBot = bot.reduce((s, p) => s + p[2], 0) / segs;
+                    items.push({{ type: "poly", z: zTop, pts: top, fill: shadeHex(hex, 1.12), stroke: strokeCol || "{tk["border_soft"]}" }});
+                    items.push({{ type: "poly", z: zBot, pts: bot, fill: shadeHex(hex, 0.78), stroke: strokeCol || "{tk["border_soft"]}" }});
+                }}
+
+                function addSeg(items, p1, p2, w, col) {{
+                    const a = rot3(p1[0], p1[1], p1[2]);
+                    const b = rot3(p2[0], p2[1], p2[2]);
+                    items.push({{ type: "line", z: (a[2] + b[2]) / 2, a: a, b: b, w: w, col: col }});
+                }}
+
+                function addSphere(items, p, r, col, glow) {{
+                    const a = rot3(p[0], p[1], p[2]);
+                    items.push({{ type: "sphere", z: a[2], a: a, r: r, col: col, glow: glow }});
                 }}
 
                 let tick = 0;
                 function render() {{
-                    tick += 0.02;
+                    tick += 0.025;
                     if (!st.drag && !reduced) st.yaw += 0.008;
                     const rect = cv.getBoundingClientRect();
-                    const w = Math.max(200, rect.width || 340);
-                    const h = 185;
+                    const w = Math.max(220, rect.width || 360);
+                    const h = 205;
                     const dpr = window.devicePixelRatio || 1;
                     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {{
                         cv.width = Math.round(w * dpr);
@@ -4085,86 +4177,120 @@ def build_single_3d_showcase_canvas_html(
                     const ctx = cv.getContext("2d");
                     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
                     ctx.clearRect(0, 0, w, h);
-                    const cx = w / 2, cy = h / 2 - 8;
 
-                    if (kind === "probe") {{
-                        const bw = 20, bh = 17, bd = 24;
-                        const vs = [
-                            [-bw,-bh,-bd],[bw,-bh,-bd],[bw,bh,-bd],[-bw,bh,-bd],
-                            [-bw,-bh,bd],[bw,-bh,bd],[bw,bh,bd],[-bw,bh,bd]
-                        ].map(v => proj(v[0], v[1], v[2], cx - 10, cy));
-                        const faces = [
-                            {{i:[0,1,2,3], c:"#334155"}}, {{i:[4,5,6,7], c:"#1e293b"}},
-                            {{i:[0,1,5,4], c:"#475569"}}, {{i:[2,3,7,6], c:"#0f172a"}},
-                            {{i:[1,2,6,5], c:"#3b4a63"}}, {{i:[0,3,7,4], c:"#273449"}}
-                        ].sort((a,b) => b.i.reduce((s,k)=>s+vs[k].z,0) - a.i.reduce((s,k)=>s+vs[k].z,0));
-                        faces.forEach(f => {{
-                            ctx.beginPath();
-                            f.i.forEach((k, idx) => idx===0 ? ctx.moveTo(vs[k].x, vs[k].y) : ctx.lineTo(vs[k].x, vs[k].y));
-                            ctx.closePath(); ctx.fillStyle = f.c; ctx.fill();
-                            ctx.strokeStyle = "{tk["border"]}"; ctx.lineWidth = 1; ctx.stroke();
+                    const cx = w / 2;
+                    const cy = (h - 42) / 2 + 2;
+                    const items = [];
+
+                    if (kind === "thermocouple") {{
+                        // 6.1. Промышленная термопара: клеммная головка + штуцер + защитный чехол + 2 электрода + горячий спай
+                        addCylinder(items, -58, 0, 0, 21, 26, 10, "x", "#334155", "#64748b");
+                        addCylinder(items, -37, 0, 0, 14, 10, 6, "x", "#b45309", "#78350f");
+                        addCylinder(items, 14, 0, 0, 7.5, 88, 10, "x", "#94a3b8", "#475569");
+                        addSeg(items, [-71, -6, 0], [-95, -14, 6], 3.2, "#dc2626");
+                        addSeg(items, [-71, 6, 0], [-95, 14, -6], 3.2, "#0284c7");
+                        addSeg(items, [-30, -3.5, 8], [58, -2, 8], 2.4, "#ea580c");
+                        addSeg(items, [-30, 3.5, 8], [58, 2, 8], 2.4, "#0284c7");
+                        addSphere(items, [64, 0, 0], 11 + Math.sin(tick * 2.5) * 1.2, "#ea580c", true);
+                    }} else if (kind === "thermopile") {{
+                        // 6.2. Термобатарея (термостолбик) пирометра: корпус + радиальные спаи + чёрный поглотитель + ИК-лучи
+                        addCylinder(items, 0, 14, 0, 52, 16, 16, "y", "#475569", "#334155");
+                        addCylinder(items, 0, 4, 0, 44, 6, 16, "y", "#cbd5e1", "#64748b");
+                        addCylinder(items, 0, 0, 0, 17, 5, 14, "y", "#1e293b", "#0f172a");
+                        for (let k = 0; k < 8; k++) {{
+                            const a1 = (k / 8) * Math.PI * 2;
+                            const a2 = ((k + 0.5) / 8) * Math.PI * 2;
+                            const col = (k % 2 === 0) ? "#d97706" : "#0284c7";
+                            addSeg(items, [Math.cos(a1)*16, -2, Math.sin(a1)*16], [Math.cos(a1)*41, -1, Math.sin(a1)*41], 3.2, col);
+                            addSeg(items, [Math.cos(a2)*16, -2, Math.sin(a2)*16], [Math.cos(a2)*41, -1, Math.sin(a2)*41], 3.2, col === "#d97706" ? "#0284c7" : "#d97706");
+                            addSphere(items, [Math.cos(a1)*16, -2, Math.sin(a1)*16], 2.6, "#ea580c", false);
+                            addSphere(items, [Math.cos(a1)*41, -1, Math.sin(a1)*41], 2.6, "#0284c7", false);
+                        }}
+                        const rayOff = (tick * 10) % 14;
+                        [-14, 0, 14].forEach(rx => {{
+                            addSeg(items, [rx, -50 + rayOff * 0.4, -4], [rx * 0.45, -14 + rayOff * 0.3, 0], 2.4, "#ef4444");
                         }});
-                        const p0 = proj(0, 2, bd, cx - 10, cy);
-                        const p1 = proj(0, 12, bd + 66, cx - 10, cy);
-                        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 7; ctx.lineCap = "round";
-                        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
-                        const r = 11.5 + Math.sin(tick * 3) * 1.4;
-                        ctx.fillStyle = "{tk["hot"]}";
-                        ctx.beginPath(); ctx.arc(p1.x, p1.y, r, 0, Math.PI * 2); ctx.fill();
                     }} else if (kind === "teg") {{
-                        const tilt = Math.sin(st.yaw) * 14;
-                        ctx.fillStyle = "{tk["cold_soft"]}"; ctx.strokeStyle = "{tk["cold"]}"; ctx.lineWidth = 2;
-                        ctx.fillRect(cx - 70 + tilt * 0.3, cy - 42, 140, 13);
-                        ctx.strokeRect(cx - 70 + tilt * 0.3, cy - 42, 140, 13);
-                        ctx.fillStyle = "{tk["hot_soft"]}"; ctx.strokeStyle = "{tk["hot"]}";
-                        ctx.fillRect(cx - 70 - tilt * 0.3, cy + 28, 140, 13);
-                        ctx.strokeRect(cx - 70 - tilt * 0.3, cy + 28, 140, 13);
-                        const cols = ["#0284c7", "#ea580c", "#0284c7", "#ea580c"];
-                        const lbls = ["n", "p", "n", "p"];
-                        for (let i = 0; i < 4; i++) {{
-                            const bx = cx - 54 + i * 30;
-                            ctx.fillStyle = cols[i];
-                            ctx.fillRect(bx, cy - 26, 18, 51);
-                            ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px sans-serif";
-                            ctx.textAlign = "center"; ctx.fillText(lbls[i], bx + 9, cy + 3);
+                        // 6.3. Термоэлектрический генератор ТЭГ: горячее основание + 6 ветвей p/n + холодный радиатор
+                        addBox(items, 0, 28, 0, 106, 10, 62, "#dc2626", "#991b1b");
+                        addBox(items, 0, -18, 0, 106, 9, 62, "#0284c7", "#0369a1");
+                        for (let f = -2; f <= 2; f++) {{
+                            addBox(items, f * 20, -33, 0, 5, 22, 58, "#64748b", "#334155");
                         }}
-                    }} else if (kind === "rtg") {{
-                        const tilt = Math.sin(st.yaw) * 14;
-                        ctx.fillStyle = "{tk["nested"]}"; ctx.strokeStyle = "{tk["border"]}"; ctx.lineWidth = 1.6;
-                        for (let f = -1; f <= 1; f += 2) {{
-                            ctx.beginPath();
-                            ctx.moveTo(cx + f * 26, cy - 26);
-                            ctx.lineTo(cx + f * 76, cy - 22 - f * tilt * 0.35);
-                            ctx.lineTo(cx + f * 76, cy + 22 - f * tilt * 0.35);
-                            ctx.lineTo(cx + f * 26, cy + 26);
-                            ctx.closePath(); ctx.fill(); ctx.stroke();
+                        const cols = ["#ea580c", "#0284c7"];
+                        for (let ix = 0; ix < 3; ix++) {{
+                            for (let iz = 0; iz < 2; iz++) {{
+                                const px = -30 + ix * 30;
+                                const pz = -15 + iz * 30;
+                                const col = cols[(ix + iz) % 2];
+                                addBox(items, px, 5, pz, 14, 34, 14, col, "#1e293b");
+                            }}
                         }}
-                        ctx.fillStyle = "#1e293b";
-                        ctx.fillRect(cx - 26, cy - 38, 52, 76);
-                        ctx.strokeRect(cx - 26, cy - 38, 52, 76);
-                        ctx.fillStyle = "{tk["hot"]}";
-                        ctx.beginPath(); ctx.arc(cx, cy, 12 + Math.sin(tick * 3) * 1.8, 0, Math.PI * 2); ctx.fill();
-                        ctx.fillStyle = "#ffffff"; ctx.font = "bold 9.5px sans-serif";
-                        ctx.textAlign = "center"; ctx.fillText("Pu-238", cx, cy + 3);
+                        addBox(items, -15, -12, -15, 42, 3.5, 12, "#d97706", "#92400e");
+                        addBox(items, 15, 22, 15, 42, 3.5, 12, "#d97706", "#92400e");
+                        addSeg(items, [53, 24, -14], [78, 28, -18], 3.2, "#dc2626");
+                        addSeg(items, [53, 24, 14], [78, 28, 18], 3.2, "#0284c7");
                     }} else {{
-                        const shift = Math.sin(st.yaw) * 16;
-                        ctx.fillStyle = "{tk["hot_soft"]}"; ctx.strokeStyle = "{tk["hot"]}"; ctx.lineWidth = 1.8;
-                        ctx.fillRect(cx - 62, cy - 42, 124, 82);
-                        ctx.strokeRect(cx - 62, cy - 42, 124, 82);
-                        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 7; ctx.lineCap = "round";
-                        ctx.beginPath();
-                        ctx.moveTo(cx - 46 + shift * 0.25, cy - 24);
-                        ctx.lineTo(cx + 46 + shift * 0.25, cy - 24);
-                        ctx.lineTo(cx - 46 + shift * 0.25, cy);
-                        ctx.lineTo(cx + 46 + shift * 0.25, cy);
-                        ctx.lineTo(cx - 46 + shift * 0.25, cy + 24);
-                        ctx.lineTo(cx + 46 + shift * 0.25, cy + 24);
-                        ctx.stroke();
-                        ctx.fillStyle = "{tk["accent"]}";
-                        ctx.beginPath(); ctx.arc(cx + shift * 0.25, cy, 6.5, 0, Math.PI * 2); ctx.fill();
-                        ctx.fillStyle = "{tk["hot"]}";
-                        ctx.beginPath(); ctx.arc(cx + 46 + shift * 0.25, cy + 24, 6.5, 0, Math.PI * 2); ctx.fill();
+                        // 6.4. Модуль Пельтье (термоэлектрическое охлаждение): холодная керамика сверху + ветви p/n + радиатор сброса тепла снизу
+                        addBox(items, 0, -24, 0, 96, 8, 66, "#38bdf8", "#0284c7");
+                        addBox(items, 0, 16, 0, 96, 8, 66, "#f59e0b", "#b45309");
+                        for (let f = -2; f <= 2; f++) {{
+                            addBox(items, f * 18, 30, 0, 5, 20, 62, "#64748b", "#334155");
+                        }}
+                        const cols = ["#0284c7", "#ea580c"];
+                        for (let ix = 0; ix < 3; ix++) {{
+                            for (let iz = 0; iz < 2; iz++) {{
+                                const px = -28 + ix * 28;
+                                const pz = -16 + iz * 32;
+                                const col = cols[(ix + iz) % 2];
+                                addBox(items, px, -4, pz, 13, 30, 13, col, "#1e293b");
+                            }}
+                        }}
+                        addSeg(items, [-48, 16, -16], [-78, 14, -22], 3.6, "#dc2626");
+                        addSeg(items, [-48, 16, 16], [-78, 14, 22], 3.6, "#0f172a");
+                        [-24, 0, 24].forEach((sx, idx) => {{
+                            const pulse = -36 - ((tick * 6 + idx * 4) % 10);
+                            addSphere(items, [sx, pulse, (idx - 1) * 10], 2.8, "#0284c7", false);
+                        }});
                     }}
+
+                    items.sort((a, b) => b.z - a.z);
+                    items.forEach(it => {{
+                        if (it.type === "poly") {{
+                            const p2 = it.pts.map(p => proj3(p, cx, cy));
+                            ctx.beginPath();
+                            p2.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+                            ctx.closePath();
+                            ctx.fillStyle = it.fill;
+                            ctx.fill();
+                            ctx.strokeStyle = it.stroke;
+                            ctx.lineWidth = 0.9;
+                            ctx.stroke();
+                        }} else if (it.type === "line") {{
+                            const a2 = proj3(it.a, cx, cy);
+                            const b2 = proj3(it.b, cx, cy);
+                            ctx.beginPath();
+                            ctx.moveTo(a2.x, a2.y);
+                            ctx.lineTo(b2.x, b2.y);
+                            ctx.strokeStyle = it.col;
+                            ctx.lineWidth = it.w * ((a2.sc + b2.sc) / 2);
+                            ctx.lineCap = "round";
+                            ctx.stroke();
+                        }} else if (it.type === "sphere") {{
+                            const c2 = proj3(it.a, cx, cy);
+                            const rr = it.r * c2.sc;
+                            if (it.glow) {{
+                                const gr = ctx.createRadialGradient(c2.x, c2.y, rr * 0.2, c2.x, c2.y, rr * 1.9);
+                                gr.addColorStop(0, "rgba(234, 88, 12, 0.55)");
+                                gr.addColorStop(1, "rgba(234, 88, 12, 0)");
+                                ctx.fillStyle = gr;
+                                ctx.beginPath(); ctx.arc(c2.x, c2.y, rr * 1.9, 0, Math.PI * 2); ctx.fill();
+                            }}
+                            ctx.fillStyle = it.col;
+                            ctx.beginPath(); ctx.arc(c2.x, c2.y, rr, 0, Math.PI * 2); ctx.fill();
+                        }}
+                    }});
+
                     if (!reduced) requestAnimationFrame(render);
                 }}
                 render();
@@ -4276,13 +4402,18 @@ def _compute_stand1_interval_sensitivity(sensor_name: str, journal: list[dict]) 
     return pd.DataFrame(rows)
 
 
-def _open_avt_refinery_scenario() -> None:
-    """Открывает раздел «Подбор термопары» сразу с предзагруженным сценарием трубчатой печи АВТ."""
-    for sc in INDUSTRIAL_SCENARIOS_CAT_A:
-        if sc.get("id") == "ind_refinery_avt_furnace":
-            _apply_industrial_scenario_to_state(sc)
-            break
-    navigate_to_section("Подбор термопары")
+def _open_stand2_zt_tab() -> None:
+    """Открывает Стенд №2 сразу на графике добротности ZT термоэлектрических материалов."""
+    st.session_state["active_lab_stand"] = LAB_STAND_OPTIONS[1]
+    st.session_state["stand2_analytics_tab"] = "Добротность ZT и оптимизация материалов"
+    navigate_to_section("Исследовательские стенды")
+
+
+def _open_stage_3_peltier() -> None:
+    """Переходит к Этапу 3 теории (эффекты Пельтье и Томсона)."""
+    st.session_state["theory_subtab"] = "Изучение по этапам (1–6)"
+    st.session_state["theory_stage_idx"] = 2
+    request_page_scroll("kip-theory-stage-anchor")
 
 
 def render_stand2_analytics_block(
@@ -6510,6 +6641,64 @@ def render_seebeck_experiment_svg_figure() -> None:
     )
 
 
+def render_thermocouple_measurement_svg_figure() -> None:
+    """
+    Отрисовывает чистую векторную схему измерения термо-ЭДС термопарой (Рисунок 6)
+    через data:image/svg+xml;base64 — без перекрытия заголовка и подписей спаев.
+    """
+    is_light = (st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0]) == "Светлая (дневная)")
+    bg = "#ffffff" if is_light else "#161b24"
+    txt = "#0f172a" if is_light else "#eef2f6"
+    muted = "#334155" if is_light else "#cbd5e1"
+    wire_a = "#c26a28" if is_light else "#f59e0b"
+    wire_b = "#475569" if is_light else "#94a3b8"
+    hot_col = "#dc2626" if is_light else "#f87171"
+    hot_txt = "#b91c1c" if is_light else "#fca5a5"
+    cold_col = "#0284c7" if is_light else "#38bdf8"
+    cold_txt = "#0369a1" if is_light else "#7dd3fc"
+    meter_bg = "#f1f5f9" if is_light else "#1f2633"
+    meter_bd = "#334155" if is_light else "#94a3b8"
+
+    svg_raw = (
+        f'<svg viewBox="0 0 760 400" width="760" height="400" xmlns="http://www.w3.org/2000/svg">'
+        f'<rect x="0" y="0" width="760" height="400" rx="10" fill="{bg}"/>'
+        f'<text x="380" y="34" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800" fill="{txt}">Упрощённая схема измерения термопарой</text>'
+        f'<text x="175" y="74" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="{hot_txt}">Рабочий (горячий) спай</text>'
+        f'<text x="585" y="68" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700" fill="{cold_txt}">Свободные концы /</text>'
+        f'<text x="585" y="88" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700" fill="{cold_txt}">холодный спай</text>'
+        f'<polyline points="175,244 175,114 344,114 344,154" fill="none" stroke="{wire_a}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<polyline points="416,154 416,114 585,114 585,244" fill="none" stroke="{wire_a}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<polyline points="175,244 175,308 585,308 585,244" fill="none" stroke="{wire_b}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<text x="255" y="104" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="{wire_a}">Термоэлектрод A</text>'
+        f'<text x="380" y="328" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="{wire_b}">Термоэлектрод B</text>'
+        f'<rect x="302" y="152" width="156" height="92" rx="10" fill="{meter_bg}" stroke="{meter_bd}" stroke-width="2.4"/>'
+        f'<circle cx="344" cy="152" r="4.5" fill="{wire_a}" stroke="{meter_bd}" stroke-width="1.4"/>'
+        f'<circle cx="416" cy="152" r="4.5" fill="{wire_a}" stroke="{meter_bd}" stroke-width="1.4"/>'
+        f'<path d="M 342 192 A 42 42 0 0 1 418 192" fill="none" stroke="{meter_bd}" stroke-width="2.2"/>'
+        f'<line x1="380" y1="194" x2="405" y2="173" stroke="{hot_col}" stroke-width="3" stroke-linecap="round"/>'
+        f'<circle cx="380" cy="194" r="3.5" fill="{txt}"/>'
+        f'<text x="380" y="216" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="800" fill="{txt}">Измеритель</text>'
+        f'<text x="380" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="700" fill="{txt}">термо-ЭДС (мВ)</text>'
+        f'<line x1="115" y1="244" x2="159" y2="244" stroke="{meter_bd}" stroke-width="2.2"/>'
+        f'<line x1="601" y1="244" x2="645" y2="244" stroke="{meter_bd}" stroke-width="2.2"/>'
+        f'<circle cx="175" cy="244" r="14" fill="{hot_col}" stroke="{meter_bd}" stroke-width="2"/>'
+        f'<circle cx="585" cy="244" r="14" fill="{cold_col}" stroke="{meter_bd}" stroke-width="2"/>'
+        f'<text x="136" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="{hot_txt}">T₁</text>'
+        f'<text x="624" y="234" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="{cold_txt}">T₂</text>'
+        f'<text x="380" y="362" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="500" fill="{muted}">Измеряется термо-ЭДС E(T₁, T₂), а температуру рабочего спая T₁</text>'
+        f'<text x="380" y="382" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="500" fill="{muted}">определяют по градуировочной таблице (НСХ) или формуле данного типа термопары.</text>'
+        f'</svg>'
+    )
+    svg_b64 = base64.b64encode(svg_raw.encode("utf-8")).decode("ascii")
+    st.markdown(
+        f'<figure class="kip-theory-figure">'
+        f'<img src="data:image/svg+xml;base64,{svg_b64}" alt="Упрощённая схема измерения термо-ЭДС термопарой" />'
+        f'<figcaption class="kip-theory-figcaption">Рисунок 6. Упрощённая схема измерения термо-ЭДС термопарой.</figcaption>'
+        f'</figure>',
+        unsafe_allow_html=True,
+    )
+
+
 def render_theory_image(rel_path: str, caption: str) -> None:
     """
     Отображает иллюстрацию из папки assets с сохранением пропорций, без растягивания
@@ -6749,10 +6938,7 @@ def render_stage_4() -> None:
         "формуле, установленной для данного типа термопары."
     )
 
-    render_theory_image(
-        "assets/03_thermocouple_measurement.png",
-        "Рисунок 6. Упрощённая схема измерения термо-ЭДС термопарой."
-    )
+    render_thermocouple_measurement_svg_figure()
 
     st.markdown("### 4.2. Измерение и компенсация холодного спая")
     st.markdown(
@@ -6948,38 +7134,38 @@ def render_stage_6() -> None:
         "термоэлектрического холодильника «Морозко» в 1956 году."
     )
 
-    st.markdown("### 6.4.1. Интерактивная 3D-витрина применений (вращайте модели мышью или пальцем)")
-    st.caption("Повращайте 3D-макеты и переходите сразу к соответствующему инженерному стенду или расчёту в KIP Simulator:")
+    st.markdown("### 6.4.1. Интерактивные 3D-модели применений эффекта Зеебека и Пельтье")
+    st.caption("Вращайте модели мышью или пальцем, чтобы рассмотреть устройство основных применений из пунктов 6.1–6.4:")
     t_mode_s6 = st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])
     is_mob_s6 = (st.session_state.get("chart_display_mode") == "Смартфон (320–430 px)")
     showcase_items = [
         (
-            "probe",
-            "Термопреобразователь (ГОСТ 6616-94)",
-            "защитный чехол и рабочий спай",
-            "🔬 Открыть Стенд №1 (НСХ)",
+            "thermocouple",
+            "6.1. Промышленная термопара",
+            "контактное измерение температуры (чехол, два электрода, рабочий спай)",
+            "🔬 Исследовать НСХ на Стенде №1",
             "stand1",
         ),
         (
-            "teg",
-            "Полупроводниковый модуль p–n",
-            "термогенератор ТЭГ и модуль Пельтье",
-            "🔬 Открыть Стенд №2 (Пары и ZT)",
+            "thermopile",
+            "6.2. Термобатарея (термостолбик)",
+            "последовательные спаи для регистрации ИК-излучения и пирометров",
+            "🔬 Исследовать пары на Стенде №2",
             "stand2",
         ),
         (
-            "rtg",
-            "Космический РИТЭГ (Pu-238)",
-            "автономное питание зондов «Вояджер»",
-            "🧭 Открыть подбор термопары",
-            "selector",
+            "teg",
+            "6.3. Термоэлектрогенератор (ТЭГ / РИТЭГ)",
+            "прямое преобразование тепла в ток (ветви p–n, горячая база и радиатор)",
+            "📊 Открыть добротность ZT (Стенд №2)",
+            "zt",
         ),
         (
-            "avt",
-            "Нефтепереработка: печь АВТ",
-            "погружной и поверхностный (tube-skin) контроль",
-            "🧭 Открыть подбор под печь АВТ",
-            "avt",
+            "peltier",
+            "6.4. Модуль Пельтье (охладитель)",
+            "обратный эффект при подаче тока I (холодная керамика и теплоотвод)",
+            "📚 Повторить эффект Пельтье (Этап 3)",
+            "peltier_stage",
         ),
     ]
 
@@ -6988,16 +7174,16 @@ def render_stage_6() -> None:
         with st.container(border=True):
             components.html(
                 build_single_3d_showcase_canvas_html(m_kind, m_title, m_sub, t_mode_s6),
-                height=192,
+                height=212,
             )
             if action_id == "stand1":
                 st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[0],))
             elif action_id == "stand2":
                 st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[1],))
-            elif action_id == "selector":
-                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=navigate_to_section, args=("Подбор термопары",))
+            elif action_id == "zt":
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_open_stand2_zt_tab)
             else:
-                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", type="primary", use_container_width=True, on_click=_open_avt_refinery_scenario)
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_open_stage_3_peltier)
 
     if is_mob_s6:
         for i_c, it_c in enumerate(showcase_items):
@@ -10833,23 +11019,22 @@ def render_thermocouple_selector() -> None:
                     f"- **Особенности монтажа и защитной арматуры:** {selected_sc['special_conditions']}"
                 )
 
-                if is_mobile_view:
-                    with st.container(border=True):
-                        st.markdown("#### ⚙️ Задача автоматизации")
-                        st.markdown(selected_sc["automation_task"])
-                    with st.container(border=True):
-                        st.markdown("#### 🛠️ Роль специалиста КИПиА")
-                        st.markdown(selected_sc["kip_task"])
-                else:
-                    t_col1, t_col2 = st.columns(2)
-                    with t_col1:
-                        with st.container(border=True):
-                            st.markdown("#### ⚙️ Задача автоматизации")
-                            st.markdown(selected_sc["automation_task"])
-                    with t_col2:
-                        with st.container(border=True):
-                            st.markdown("#### 🛠️ Роль специалиста КИПиА")
-                            st.markdown(selected_sc["kip_task"])
+                grid_cls = "kip-equal-cards-grid kip-equal-cards-grid--single" if is_mobile_view else "kip-equal-cards-grid"
+                auto_txt_html = html.escape(selected_sc["automation_task"])
+                kip_txt_html = html.escape(selected_sc["kip_task"])
+                st.markdown(
+                    f'<div class="{grid_cls}">'
+                    f'<div class="kip-equal-card">'
+                    f'<div class="kip-equal-card-title">⚙️ Задача автоматизации</div>'
+                    f'<div class="kip-equal-card-body">{auto_txt_html}</div>'
+                    f'</div>'
+                    f'<div class="kip-equal-card">'
+                    f'<div class="kip-equal-card-title">🛠️ Роль специалиста КИПиА</div>'
+                    f'<div class="kip-equal-card-body">{kip_txt_html}</div>'
+                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
 
                 st.caption(f"📐 **Техническая проверка применимости:** {selected_sc['engineering_check_note']}")
                 if selected_sc.get("technical_sources"):
@@ -11208,26 +11393,28 @@ def render_thermocouple_selector() -> None:
             st.markdown("---")
             st.subheader("🔄 Возможные альтернативные варианты (с меньшей термо-ЭДС)")
 
-            def _draw_alt_card(alt_item: dict) -> None:
+            alt_grid_cls = "kip-equal-cards-grid kip-equal-cards-grid--single" if (is_mobile_view or len(result["alternatives"]) == 1) else "kip-equal-cards-grid"
+            alt_cards_html = []
+            for alt_item in result["alternatives"]:
                 alt_sp = alt_item["spec"]
-                with st.container(border=True):
-                    st.markdown(f"#### {alt_sp['title']}")
-                    st.markdown(f"- **Обозначение ГОСТ:** `{alt_sp['gost']}`")
-                    st.markdown(f"- **Материалы электродов:** {alt_sp['electrodes']}")
-                    st.markdown(f"- **Рабочий диапазон:** {alt_sp['work_range_str']}")
-                    st.markdown(f"- **Табличный диапазон:** {alt_sp['table_range_str']}")
-                    st.markdown(f"- **Чувствительность (термо-ЭДС):** {alt_sp['sensitivity_str']}")
-                    st.markdown(f"- **Пояснение:** {alt_item['note']}")
-                    st.caption(f"⚠️ *Ограничения:* {alt_sp['limitations']}")
-
-            if is_mobile_view:
-                for alt_item in result["alternatives"]:
-                    _draw_alt_card(alt_item)
-            else:
-                alt_cols = st.columns(len(result["alternatives"]))
-                for idx, alt_item in enumerate(result["alternatives"]):
-                    with alt_cols[idx]:
-                        _draw_alt_card(alt_item)
+                alt_cards_html.append(
+                    f'<div class="kip-equal-card">'
+                    f'<div class="kip-equal-card-title">{html.escape(alt_sp["title"])}</div>'
+                    f'<div class="kip-equal-card-body">'
+                    f'• <strong>Обозначение ГОСТ:</strong> <code>{html.escape(alt_sp["gost"])}</code><br/>'
+                    f'• <strong>Материалы электродов:</strong> {html.escape(alt_sp["electrodes"])}<br/>'
+                    f'• <strong>Рабочий диапазон:</strong> {html.escape(alt_sp["work_range_str"])}<br/>'
+                    f'• <strong>Табличный диапазон:</strong> {html.escape(alt_sp["table_range_str"])}<br/>'
+                    f'• <strong>Чувствительность (термо-ЭДС):</strong> {html.escape(alt_sp["sensitivity_str"])}<br/>'
+                    f'• <strong>Пояснение:</strong> {html.escape(alt_item["note"])}'
+                    f'</div>'
+                    f'<div class="kip-param-hint" style="margin-top:auto;margin-bottom:0;">⚠️ <em>Ограничения:</em> {html.escape(alt_sp["limitations"])}</div>'
+                    f'</div>'
+                )
+            st.markdown(
+                f'<div class="{alt_grid_cls}">{"".join(alt_cards_html)}</div>',
+                unsafe_allow_html=True,
+            )
 
     if result.get("rejected_reasons"):
         st.markdown("---")
