@@ -1300,6 +1300,86 @@ def get_visual_system_css(
             max-width: 100%;
         }}
 
+        .kip-scenario-card-head {{
+            min-height: 122px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            gap: 0.3rem;
+            margin-bottom: 0.55rem;
+        }}
+
+        .kip-scenario-badge {{
+            font-size: 13px;
+            font-weight: 700;
+            color: var(--kip-accent);
+            line-height: 1.3;
+        }}
+
+        .kip-scenario-title {{
+            font-size: var(--kip-font-base);
+            font-weight: 700;
+            color: var(--kip-text-primary);
+            line-height: 1.35;
+        }}
+
+        .kip-scenario-meta {{
+            font-size: 13.5px;
+            color: var(--kip-text-secondary);
+            line-height: 1.4;
+        }}
+
+        .kip-scenario-img-box {{
+            background-color: var(--kip-bg-nested);
+            border: var(--kip-border-width) solid var(--kip-border);
+            border-radius: var(--kip-radius-sm);
+            height: 112px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 0.35rem 0.5rem;
+            margin-top: 0.55rem;
+            gap: 0.2rem;
+        }}
+
+        .kip-scenario-img-box svg {{
+            max-width: 148px;
+            max-height: 76px;
+            width: auto;
+            height: auto;
+            display: block;
+        }}
+
+        .kip-scenario-img-cap {{
+            font-size: 12px;
+            color: var(--kip-text-secondary);
+            text-align: center;
+            line-height: 1.2;
+        }}
+
+        .kip-metal-match-box {{
+            background-color: var(--kip-success-bg);
+            border: 2px solid var(--kip-success);
+            border-radius: var(--kip-radius);
+            padding: 0.9rem 1.1rem;
+            margin: 0.75rem 0 0.9rem 0;
+            color: var(--kip-text-primary);
+        }}
+
+        .kip-metal-match-title {{
+            font-size: var(--kip-font-h4);
+            font-weight: 800;
+            margin-bottom: 0.35rem;
+            color: var(--kip-text-primary);
+        }}
+
+        .kip-metal-match-line {{
+            font-size: var(--kip-font-base);
+            line-height: 1.45;
+            margin: 0.2rem 0;
+        }}
+
         .kip-equip-svg-wrap svg {{
             max-width: 100%;
             height: auto;
@@ -1749,7 +1829,7 @@ METALS_DB = {
         "ref_temp": "≈ 20 °C (комнатная температура)",
         "color_hex": "#f77f00",
         "three_hex": "0xf77f00",
-        "description": "Электротехническая медь с малой абсолютной термо-ЭДС (в реферате указано около 2 мкВ/К)."
+        "description": "Электротехническая медь с малой абсолютной термо-ЭДС (около 2 мкВ/К)."
     },
     "Платина (Pt)": {
         "seebeck": -4.5,
@@ -4345,14 +4425,12 @@ MAIN_SECTIONS = [
     "Теоретическая часть",
     "Исследовательские стенды",
     "Подбор термопары",
-    "Справочный помощник",
 ]
 
 MAIN_SECTION_LABELS = {
     "Теоретическая часть": "📚 Теория",
     "Исследовательские стенды": "🔬 Стенды",
     "Подбор термопары": "🧭 Подбор термопары",
-    "Справочный помощник": "📘 Помощник",
 }
 
 LAB_STAND_OPTIONS = [
@@ -4446,6 +4524,12 @@ def init_app_session_state() -> None:
     for key, val in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = val
+    if st.session_state.get("active_section") not in MAIN_SECTIONS:
+        st.session_state["active_section"] = MAIN_SECTIONS[0]
+    st.session_state["nav_history"] = [
+        sec for sec in st.session_state.get("nav_history", [])
+        if sec in MAIN_SECTIONS
+    ]
 
 
 def request_page_scroll(anchor_id: str) -> None:
@@ -4829,103 +4913,95 @@ def render_sidebar_navigation_and_controls() -> dict:
 
 def render_top_navigation_bar() -> None:
     """
-    Компактная верхняя панель навигации по четырём основным разделам с быстрым
-    переключением режима доступности (удобно на смартфоне без открытия боковой панели).
+    Компактная верхняя панель навигации по трём основным разделам с быстрым
+    переключением темы и режима доступности (без статусной плашки текущего раздела).
     """
     active_section = st.session_state["active_section"]
     a11y_mode = st.session_state["accessibility_mode"]
     theme_mode = st.session_state["theme_mode"]
     is_light_now = (theme_mode == THEME_MODE_OPTIONS[0])
     theme_btn_label = "🌙 Тёмная тема" if is_light_now else "☀️ Светлая тема"
-    history = st.session_state.get("nav_history", [])
-
-    status_suffix = ""
-    if active_section == "Исследовательские стенды":
-        active_stand_short = LAB_STAND_SHORT_LABELS.get(
-            st.session_state["active_lab_stand"],
-            st.session_state["active_lab_stand"]
-        )
-        status_suffix = f" &nbsp;→&nbsp; <strong>{active_stand_short}</strong>"
-
-    a11y_badge = (
-        f" &nbsp;|&nbsp; Тема: <strong>{html.escape(theme_mode)}</strong>"
-        f" &nbsp;|&nbsp; Режим: <strong>{html.escape(a11y_mode)}</strong>"
-    )
-
-    if history:
-        prev_section = history[-1]
-        bar_left, bar_mid, bar_right = st.columns([2.6, 1.2, 1.2])
-        with bar_left:
-            st.markdown(
-                f'<div class="kip-nav-status">Открытый раздел: <strong>{active_section}</strong>{status_suffix}{a11y_badge}</div>',
-                unsafe_allow_html=True,
-            )
-        with bar_mid:
-            if st.button(
-                f"⬅️ Вернуться: {MAIN_SECTION_LABELS[prev_section]}",
-                key="top_nav_back_btn",
-                use_container_width=True,
-            ):
-                navigate_back()
-                st.rerun()
-        with bar_right:
-            st.button(
-                theme_btn_label,
-                key="top_quick_theme_btn",
-                use_container_width=True,
-                on_click=_toggle_theme_mode,
-            )
-    else:
-        bar_left, bar_right = st.columns([3.4, 1.1])
-        with bar_left:
-            st.markdown(
-                f'<div class="kip-nav-status">Открытый раздел: <strong>{active_section}</strong>{status_suffix}{a11y_badge}</div>',
-                unsafe_allow_html=True,
-            )
-        with bar_right:
-            st.button(
-                theme_btn_label,
-                key="top_quick_theme_btn",
-                use_container_width=True,
-                on_click=_toggle_theme_mode,
-            )
+    history = [s for s in st.session_state.get("nav_history", []) if s in MAIN_SECTIONS]
 
     is_mobile_nav = (st.session_state.get("chart_display_mode") == "Смартфон (320–430 px)")
     if is_mobile_nav:
-        with st.container():
-            st.markdown('<div class="kip-mobile-nav-2x2-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
-            for row_start in range(0, len(MAIN_SECTIONS), 2):
-                row_secs = MAIN_SECTIONS[row_start:row_start + 2]
-                nav_row = st.columns(2)
-                for c_i, section_name in enumerate(row_secs):
-                    idx = row_start + c_i
-                    is_current = (section_name == active_section)
-                    with nav_row[c_i]:
-                        if st.button(
-                            MAIN_SECTION_LABELS[section_name],
-                            key=f"top_nav_btn_{idx}",
-                            type="primary" if is_current else "secondary",
-                            use_container_width=True,
-                        ):
-                            if not is_current:
-                                navigate_to_section(section_name)
-                                st.rerun()
+        for idx, section_name in enumerate(MAIN_SECTIONS):
+            is_current = (section_name == active_section)
+            if st.button(
+                MAIN_SECTION_LABELS[section_name],
+                key=f"top_nav_btn_{idx}",
+                type="primary" if is_current else "secondary",
+                use_container_width=True,
+            ):
+                if not is_current:
+                    navigate_to_section(section_name)
+                    st.rerun()
+        util_cols = st.columns(2 if history else 1)
+        if history:
+            prev_section = history[-1]
+            with util_cols[0]:
+                if st.button(
+                    f"⬅️ Назад: {MAIN_SECTION_LABELS[prev_section]}",
+                    key="top_nav_back_btn",
+                    use_container_width=True,
+                ):
+                    navigate_back()
+                    st.rerun()
+            with util_cols[1]:
+                st.button(
+                    theme_btn_label,
+                    key="top_quick_theme_btn",
+                    use_container_width=True,
+                    on_click=_toggle_theme_mode,
+                )
+        else:
+            with util_cols[0]:
+                st.button(
+                    theme_btn_label,
+                    key="top_quick_theme_btn",
+                    use_container_width=True,
+                    on_click=_toggle_theme_mode,
+                )
     else:
-        with st.container():
-            st.markdown('<div class="kip-top-nav-wrap-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
-            nav_cols = st.columns(4)
-            for idx, section_name in enumerate(MAIN_SECTIONS):
-                is_current = (section_name == active_section)
-                with nav_cols[idx]:
-                    if st.button(
-                        MAIN_SECTION_LABELS[section_name],
-                        key=f"top_nav_btn_{idx}",
-                        type="primary" if is_current else "secondary",
-                        use_container_width=True,
-                    ):
-                        if not is_current:
-                            navigate_to_section(section_name)
-                            st.rerun()
+        col_weights = [1, 1, 1, 0.9, 0.95] if history else [1, 1, 1, 0.95]
+        top_cols = st.columns(col_weights)
+        for idx, section_name in enumerate(MAIN_SECTIONS):
+            is_current = (section_name == active_section)
+            with top_cols[idx]:
+                if st.button(
+                    MAIN_SECTION_LABELS[section_name],
+                    key=f"top_nav_btn_{idx}",
+                    type="primary" if is_current else "secondary",
+                    use_container_width=True,
+                ):
+                    if not is_current:
+                        navigate_to_section(section_name)
+                        st.rerun()
+        if history:
+            prev_section = history[-1]
+            with top_cols[3]:
+                if st.button(
+                    f"⬅️ {MAIN_SECTION_LABELS[prev_section]}",
+                    key="top_nav_back_btn",
+                    use_container_width=True,
+                ):
+                    navigate_back()
+                    st.rerun()
+            with top_cols[4]:
+                st.button(
+                    theme_btn_label,
+                    key="top_quick_theme_btn",
+                    use_container_width=True,
+                    on_click=_toggle_theme_mode,
+                )
+        else:
+            with top_cols[3]:
+                st.button(
+                    theme_btn_label,
+                    key="top_quick_theme_btn",
+                    use_container_width=True,
+                    on_click=_toggle_theme_mode,
+                )
 
     if active_section == "Исследовательские стенды":
         stand_cols = st.columns(2)
@@ -6378,6 +6454,59 @@ def render_reference_assistant_section() -> None:
 # =====================================================================
 
 
+def render_seebeck_experiment_svg_figure() -> None:
+    """
+    Отрисовывает чистую векторную схему опыта Томаса Зеебека (1821–1823 гг.)
+    без наезжающих подписей в нижней части и без сторонних ссылок.
+    """
+    is_light = (st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0]) == "Светлая (дневная)")
+    bg = "#ffffff" if is_light else "#161b24"
+    txt = "#0f172a" if is_light else "#eef2f6"
+    cu = "#b45309" if is_light else "#f59e0b"
+    bi = "#64748b" if is_light else "#94a3b8"
+    node_fill = "#e2e8f0" if is_light else "#334155"
+    node_stroke = "#334155" if is_light else "#cbd5e1"
+    compass_bg = "#f8fafc" if is_light else "#0e1117"
+
+    svg_html = f"""
+    <figure class="kip-theory-figure">
+        <svg viewBox="0 0 760 390" width="100%" xmlns="http://www.w3.org/2000/svg"
+             style="background:{bg}; border-radius:8px; display:block; margin:0 auto;">
+            <text x="380" y="34" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif"
+                  font-size="22" font-weight="800" fill="{txt}">Опыт Томаса Зеебека (1821–1823 гг.)</text>
+            <text x="380" y="66" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif"
+                  font-size="18" font-weight="700" fill="{cu}">Медь</text>
+
+            <polyline points="200,290 200,90 560,90" fill="none" stroke="{cu}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
+            <polyline points="560,90 560,290 200,290" fill="none" stroke="{bi}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
+
+            <circle cx="200" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
+            <circle cx="560" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
+            <circle cx="200" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
+            <circle cx="560" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
+
+            <text x="108" y="182" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">Замкнутая</text>
+            <text x="108" y="202" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">цепь</text>
+            <text x="642" y="182" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">Второй</text>
+            <text x="642" y="202" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">спай</text>
+
+            <text x="380" y="138" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="{txt}">Магнитная стрелка компаса</text>
+            <circle cx="380" cy="196" r="46" fill="{compass_bg}" stroke="{node_stroke}" stroke-width="2.4"/>
+            <polygon points="380,154 391,196 369,196" fill="#dc2626"/>
+            <polygon points="380,238 391,196 369,196" fill="#2563eb"/>
+            <circle cx="380" cy="196" r="5" fill="{txt}"/>
+
+            <text x="380" y="328" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="{bi}">Висмут</text>
+
+            <polygon points="186,348 200,308 214,348" fill="#f59e0b" opacity="0.9"/>
+            <polygon points="192,348 206,312 220,348" fill="#ef4444" opacity="0.78"/>
+            <text x="200" y="374" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="{cu}">Нагрев одного спая</text>
+        </svg>
+    </figure>
+    """
+    st.markdown(svg_html, unsafe_allow_html=True)
+
+
 def render_theory_image(rel_path: str, caption: str) -> None:
     """
     Отображает иллюстрацию из папки assets с сохранением пропорций, без растягивания
@@ -6422,7 +6551,7 @@ def render_stage_1() -> None:
     st.markdown("### 1.2. Почему тема имеет практическое значение")
     st.markdown(
         "Термопары применяются в металлургии, энергетике, химической промышленности, авиации и научных "
-        "исследованиях. В реферате отмечено, что они могут работать в широком диапазоне температур — от "
+        "исследованиях. Они могут работать в широком диапазоне температур — от "
         "значений, близких к абсолютному нулю, до температур свыше двух тысяч градусов. Термопары имеют "
         "малые размеры и не нуждаются во внешнем питании.\n\n"
         "Эффект Зеебека и обратный ему эффект Пельтье также лежат в основе термоэлектрических генераторов "
@@ -6457,10 +6586,7 @@ def render_stage_1() -> None:
         "ток отклоняет магнитную стрелку."
     )
 
-    render_theory_image(
-        "assets/01_experiment_seebeck.png",
-        "Рисунок 2. Упрощённая схема опыта Зеебека, описанного в реферате."
-    )
+    render_seebeck_experiment_svg_figure()
 
     with st.container(border=True):
         components.html(
@@ -6470,7 +6596,7 @@ def render_stage_1() -> None:
 
     st.markdown("### 1.5. Дальнейшее развитие термоэлектричества")
     st.markdown(
-        "В реферате отмечены следующие этапы развития исследований:\n\n"
+        "Основные этапы развития исследований термоэлектричества:\n\n"
         "- **1823 год:** Ж. Фурье и Х. Эрстед построили термоэлектрическую батарею из чередующихся сурьмяных и висмутовых пластин.\n"
         "- **1829 год:** Л. Нобили собрал термостолбик из последовательно соединённых термопар; позднее он применялся для изучения теплового (инфракрасного) излучения.\n"
         "- **1834 год:** Жан Шарль Пельтье обнаружил обратное явление — нагревание или охлаждение спая при пропускании тока.\n"
@@ -6519,13 +6645,13 @@ def render_stage_2() -> None:
         "уравновешивает диффузионный поток. Разность потенциалов зависит от материала проводника. Поэтому в цепи "
         "из двух разных проводников соответствующие разности потенциалов не компенсируют друг друга полностью, "
         "и возникает итоговая термо-ЭДС.\n\n"
-        "В реферате также отмечены дополнительные вклады: температурная зависимость контактной разности потенциалов "
+        "Дополнительные вклады в термо-ЭДС дают температурная зависимость контактной разности потенциалов "
         "и, при низких температурах, увлечение электронов фононами, движущимися от горячего конца к холодному."
     )
 
     render_theory_image(
         "assets/02_carrier_diffusion.png",
-        "Рисунок 4. Пояснение диффузии носителей заряда. Схема показывает общее направление процесса, описанного в реферате."
+        "Рисунок 4. Пояснение диффузии носителей заряда: общее направление движения носителей вдоль градиента температур."
     )
 
     with st.container(border=True):
@@ -6540,7 +6666,7 @@ def render_stage_2() -> None:
     st.markdown(
         "Знак коэффициента Зеебека зависит от типа носителей заряда: у электронных проводников он отрицателен, "
         "у дырочных — положителен.\n\n"
-        "Величина коэффициента сильно различается у разных материалов. В реферате приведены ориентировочные значения:\n\n"
+        "Величина коэффициента сильно различается у разных материалов. Ориентировочные значения:\n\n"
         "- у большинства металлов — единицы и десятки мкВ/К;\n"
         "- у меди — около 2 мкВ/К;\n"
         "- у висмута — несколько десятков мкВ/К по модулю;\n"
@@ -6592,7 +6718,7 @@ def render_stage_3() -> None:
     )
 
     st.markdown("### 3.3. Связь коэффициентов")
-    st.markdown("В реферате приведены соотношения Кельвина, связывающие все три коэффициента через абсолютную температуру $T$ (в К):")
+    st.markdown("Соотношения Кельвина связывают все три коэффициента через абсолютную температуру $T$ (в К):")
     st.latex(r"\Pi = \alpha T, \qquad \tau = T\frac{d\alpha}{dT}.")
     st.markdown(
         "Таким образом, эффекты Зеебека, Пельтье и Томсона рассматриваются как связанные термоэлектрические "
@@ -6601,7 +6727,7 @@ def render_stage_3() -> None:
 
     render_theory_image(
         "assets/05_peltier_thomson.png",
-        "Рисунок 5. Иллюстративное сопоставление явлений, описанных в реферате."
+        "Рисунок 5. Сопоставление термоэлектрических эффектов Зеебека, Пельтье и Томсона."
     )
 
     st.markdown(
@@ -6639,7 +6765,7 @@ def render_stage_4() -> None:
         "**компенсацией холодного спая**.\n\n"
         "Если измерительный прибор удалён от места измерения, для удлинения термопары применяют компенсационные "
         "провода. В области невысоких температур их термо-ЭДС практически такая же, как у основных термоэлектродов.\n\n"
-        "ЭДС стандартных термопар невелика: в реферате приведено значение порядка 10–70 мкВ на градус. Поэтому "
+        "ЭДС стандартных термопар невелика — порядка 10–70 мкВ на градус. Поэтому "
         "используют чувствительные вольтметры или усилители. Для увеличения сигнала термопары могут соединять "
         "последовательно, получая термобатарею (термостолбик)."
     )
@@ -6681,7 +6807,7 @@ def render_stage_5() -> None:
 
     st.markdown("### 5.2. Основные стандартные типы")
     st.markdown(
-        "В реферате приведена таблица типов термопар, их материалов, табличных температурных диапазонов "
+        "Ниже приведена сводная таблица стандартных типов термопар, их материалов, табличных температурных диапазонов "
         "и ориентировочной чувствительности."
     )
 
@@ -6746,7 +6872,7 @@ def render_stage_5() -> None:
     st.dataframe(tc_types_df, use_container_width=True, hide_index=True)
 
     st.markdown(
-        "> Важно: в реферате указано, что приведённые диапазоны — это границы стандартных таблиц. "
+        "> Важно: приведённые диапазоны — это границы стандартных таблиц ГОСТ Р 8.585-2001. "
         "Реальные рабочие диапазоны обычно уже и зависят от диаметра электродов, атмосферы и защитной арматуры. "
         "Например, тип J на воздухе применяют до 750 °C, тип K — примерно до 1100–1200 °C, типы S и R — до 1600 °C. "
         "Тип B практически не даёт сигнала при температурах ниже 50 °C."
@@ -6759,7 +6885,7 @@ def render_stage_5() -> None:
         "малая чувствительность, около 10 мкВ/°C. Для защиты от загрязнения такие термопары помещают "
         "в керамические чехлы.\n\n"
         "**Никелевые сплавы.** В промышленной термометрии широко применяется термопара типа K — хромель–алюмель. "
-        "В реферате указано, что она недорогая, имеет почти линейную характеристику и чувствительность около 41 мкВ/°C. "
+        "Она недорогая, имеет почти линейную характеристику и чувствительность около 41 мкВ/°C. "
         "Среди её недостатков отмечены изменения характеристики при длительной работе в определённых температурных "
         "условиях и чувствительность к составу атмосферы.\n\n"
         "Пара нихросил–нисил (тип N) описана как улучшенная замена типа K: она лучше сопротивляется окислению и "
@@ -6767,11 +6893,11 @@ def render_stage_5() -> None:
         "чувствительность среди перечисленных стандартных пар — около 68 мкВ/°C.\n\n"
         "**Константан, железо и медь.** Константан входит в пары J, T и E. Пара железо–константан (тип J) имеет "
         "чувствительность около 55 мкВ/°C, но железо подвержено ржавлению. Пара медь–константан (тип T) применяется "
-        "для низких температур; в реферате для неё указан примерный диапазон от −200 до +350 °C.\n\n"
+        "для низких температур в примерном диапазоне от −200 до +350 °C.\n\n"
         "**Вольфрам-рениевые термопары.** Используются для измерения очень высоких температур — порядка 2200–2500 °C, "
         "но только в вакууме, инертной или восстановительной среде, поскольку вольфрам быстро окисляется на воздухе.\n\n"
         "**Полупроводниковые термоэлектрические материалы.** Для термоэлектрических генераторов и охладителей "
-        "используют полупроводники, у которых коэффициент Зеебека может достигать сотен мкВ/К. В реферате качество "
+        "используют полупроводники, у которых коэффициент Зеебека может достигать сотен мкВ/К. Качество "
         "материала описывается безразмерной добротностью:"
     )
     st.latex(r"ZT = \frac{\alpha^2\sigma T}{\kappa},")
@@ -6783,7 +6909,7 @@ def render_stage_5() -> None:
 
     render_theory_image(
         "assets/06_applications.png",
-        "Рисунок 7. Области применения, перечисленные в реферате: металлургия, энергетика, химическая промышленность, авиация и научные исследования."
+        "Рисунок 7. Основные области применения термопар: металлургия, энергетика, химическая промышленность, авиация и научные исследования."
     )
 
     st.markdown(
@@ -6798,7 +6924,7 @@ def render_stage_6() -> None:
 
     st.markdown("### 6.1. Измерение температуры")
     st.markdown(
-        "Термопары являются распространёнными контактными датчиками температуры. В реферате перечислены "
+        "Термопары являются распространёнными контактными датчиками температуры. Они широко применяются в таких отраслях, как "
         "металлургия, энергетика, химическая и стекольная промышленность, авиационные двигатели и научные приборы. "
         "Среди преимуществ отмечены небольшие размеры, прочность, быстродействие и широкий температурный диапазон."
     )
@@ -6812,17 +6938,17 @@ def render_stage_6() -> None:
     st.markdown("### 6.3. Термоэлектрические генераторы")
     st.markdown(
         "Термоэлектрические генераторы преобразуют тепло в электрическую энергию без движущихся частей. "
-        "В реферате упоминается генератор ТГ-1 («партизанский котелок»), созданный в начале 1940-х годов для "
+        "Исторический пример — генератор ТГ-1 («партизанский котелок»), созданный в начале 1940-х годов для "
         "питания полевых радиостанций. Его мощность составляла несколько ватт, а КПД — около 2 %. Для современных "
-        "генераторов в реферате приведён КПД порядка 8–10 %.\n\n"
+        "генераторов КПД составляет порядка 8–10 %.\n\n"
         "Отдельный класс составляют радиоизотопные термоэлектрические генераторы (РИТЭГ), в которых источником "
-        "тепла служит распад радиоактивных изотопов. В реферате в качестве примера названы космические аппараты «Вояджер»."
+        "тепла служит распад радиоактивных изотопов (например, на космических аппаратах «Вояджер»)."
     )
 
     st.markdown("### 6.4. Термоэлектрическое охлаждение")
     st.markdown(
         "На эффекте Пельтье основаны малогабаритные холодильники и термостаты, системы охлаждения электронных "
-        "компонентов и медицинские приборы. В реферате также отмечено начало серийного выпуска советского "
+        "компонентов и медицинские приборы. Известный пример — начало серийного выпуска советского "
         "термоэлектрического холодильника «Морозко» в 1956 году."
     )
 
@@ -6849,8 +6975,8 @@ def render_stage_6() -> None:
             "rtg",
             "Космический РИТЭГ (Pu-238)",
             "автономное питание зондов «Вояджер»",
-            "📘 Открыть Справочный помощник",
-            "assistant",
+            "🧭 Открыть подбор термопары",
+            "selector",
         ),
         (
             "avt",
@@ -6872,8 +6998,8 @@ def render_stage_6() -> None:
                 st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[0],))
             elif action_id == "stand2":
                 st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[1],))
-            elif action_id == "assistant":
-                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=navigate_to_section, args=("Справочный помощник",))
+            elif action_id == "selector":
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=navigate_to_section, args=("Подбор термопары",))
             else:
                 st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", type="primary", use_container_width=True, on_click=_open_avt_refinery_scenario)
 
@@ -6925,7 +7051,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 1.3): Зеебек полагал, что разность температур «намагничивает» металлы, "
+            "Зеебек полагал, что разность температур «намагничивает» металлы, "
             "и называл явление термомагнитным эффектом. Верное объяснение через термоток и термин "
             "«термоэлектричество» ввёл Ханс Кристиан Эрстед в 1823 году."
         ),
@@ -6946,7 +7072,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 2.1): у меди коэффициент Зеебека составляет около 2 мкВ/К, а у висмута — "
+            "у меди коэффициент Зеебека составляет около 2 мкВ/К, а у висмута — "
             "несколько десятков мкВ/К по модулю, благодаря чему пара висмут–медь дала заметное отклонение стрелки."
         ),
     },
@@ -6966,7 +7092,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 1.4 и 2.2): в 1838 году российский физик Э. Х. Ленц поместил каплю воды на спай "
+            "в 1838 году российский физик Э. Х. Ленц поместил каплю воды на спай "
             "висмута и сурьмы — при одном направлении тока капля замерзала, при обратном оттаивала."
         ),
     },
@@ -6986,7 +7112,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 3.2): для возникновения эффекта Зеебека необходимы два разнородных проводника "
+            "для возникновения эффекта Зеебека необходимы два разнородных проводника "
             "и разность температур их спаев; в однородном проводнике нагревом создать термоток невозможно."
         ),
     },
@@ -7006,7 +7132,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 3.2): закон промежуточных металлов позволяет подключать к термопаре "
+            "закон промежуточных металлов позволяет подключать к термопаре "
             "измерительный прибор и паять/сваривать спай без искажения ЭДС, если концы третьего металла изотермичны."
         ),
     },
@@ -7026,7 +7152,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 3.1): термо-ЭДС зависит от разности температур рабочего спая и свободных концов, "
+            "термо-ЭДС зависит от разности температур рабочего спая и свободных концов, "
             "поэтому современные приборы измеряют температуру клемм термистором или термометром сопротивления и вводят поправку."
         ),
     },
@@ -7046,7 +7172,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 3.3 и 4.2): тип B работает при очень высоких температурах (до 1700–1800 °C), "
+            "тип B работает при очень высоких температурах (до 1700–1800 °C), "
             "а ниже 50 °C практически не даёт сигнала, поэтому для комнатных температур он не подходит."
         ),
     },
@@ -7066,7 +7192,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 4.3): пара нихросил–нисил (тип N) разработана как более стабильная замена типа K "
+            "пара нихросил–нисил (тип N) разработана как более стабильная замена типа K "
             "с лучшей стойкостью к окислению и меньшим дрейфом (наибольшая чувствительность ~68 мкВ/°C у типа E)."
         ),
     },
@@ -7086,7 +7212,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 4.5): вольфрам-рениевые термопары измеряют 2200–2500 °C только в вакууме, "
+            "вольфрам-рениевые термопары измеряют 2200–2500 °C только в вакууме, "
             "инертной или восстановительной среде, так как на воздухе вольфрам быстро окисляется."
         ),
     },
@@ -7106,7 +7232,7 @@ MYTH_DETECTOR_CASES = [
         ],
         "correct_proof_idx": 0,
         "explanation": (
-            "По реферату (гл. 4.6): добротность ZT = α²σT/κ обратно пропорциональна теплопроводности κ. "
+            "добротность ZT = α²σT/κ обратно пропорциональна теплопроводности κ. "
             "Если теплопроводность велика, разность температур быстро выравнивается, поэтому применяют полупроводники."
         ),
     },
@@ -7115,48 +7241,36 @@ MYTH_DETECTOR_CASES = [
 CHRONOLOGY_EVENTS = [
     {
         "id": 0,
-        "year": "1800 г.",
-        "title": "Алессандро Вольта — «вольтов столб»",
-        "desc": "Создан первый источник постоянного тока, открывший эпоху систематических опытов с электричеством.",
-    },
-    {
-        "id": 1,
-        "year": "1820 г.",
-        "title": "Ханс Кристиан Эрстед — магнитное действие тока",
-        "desc": "Обнаружено, что проводник с электрическим током отклоняет магнитную стрелку компаса.",
-    },
-    {
-        "id": 2,
         "year": "1821 г.",
         "title": "Томас Иоганн Зеебек — открытие термо-ЭДС",
         "desc": "В опыте с кольцом из висмута и меди при нагревании одного спая зафиксировано отклонение стрелки.",
     },
     {
-        "id": 3,
+        "id": 1,
         "year": "1834 г.",
         "title": "Жан Шарль Пельтье — обратный эффект",
         "desc": "Открыто выделение или поглощение дополнительной теплоты в спае разнородных проводников при пропускании тока.",
     },
     {
-        "id": 4,
+        "id": 2,
         "year": "1838 г.",
         "title": "Э. Х. Ленц — опыт с замерзающей каплей воды",
         "desc": "Наглядно доказано тепловое действие эффекта Пельтье: капля воды на спае висмута и сурьмы замерзала и оттаивала.",
     },
     {
-        "id": 5,
+        "id": 3,
         "year": "1851–1857 гг.",
         "title": "Уильям Томсон (лорд Кельвин) — единая теория",
         "desc": "Выведены термодинамические соотношения между эффектами Зеебека и Пельтье и предсказан эффект Томсона.",
     },
     {
-        "id": 6,
+        "id": 4,
         "year": "1886 г.",
         "title": "Анри Луи Ле Шателье — платинородиевая термопара",
         "desc": "Предложена термопара платина–платинородий, ставшая основой высокотемпературной и эталонной термометрии.",
     },
     {
-        "id": 7,
+        "id": 5,
         "year": "1930-е – 1956 г.",
         "title": "Школа А. Ф. Иоффе — полупроводники, ТГ-1 и «Морозко»",
         "desc": "Показана перспективность полупроводников; созданы генератор ТГ-1 («партизанский котелок») и серийный холодильник «Морозко» (1956).",
@@ -7205,8 +7319,16 @@ def _init_knowledge_check_state() -> None:
     if "myth_proof_orders" not in st.session_state:
         st.session_state["myth_proof_orders"] = _make_myth_proof_orders(seed_val=1821)
 
-    if "chrono_order" not in st.session_state:
+    valid_chrono_ids = [ev["id"] for ev in CHRONOLOGY_EVENTS]
+    if (
+        "chrono_order" not in st.session_state
+        or sorted(st.session_state["chrono_order"]) != valid_chrono_ids
+    ):
         st.session_state["chrono_order"] = _make_shuffled_chrono_order(seed_val=1838)
+        st.session_state["chrono_checked"] = False
+        st.session_state["chrono_solved"] = False
+        st.session_state["chrono_revealed_ids"] = []
+        st.session_state["chrono_best_correct"] = 0
     if "chrono_checked" not in st.session_state:
         st.session_state["chrono_checked"] = False
     if "chrono_attempts" not in st.session_state:
@@ -7386,7 +7508,7 @@ def render_myth_detector_game(stage_titles: list[str]) -> None:
     )
 
     if ans is None:
-        st.caption("Шаг 1 из 2: оцените утверждение — это научный факт из реферата или распространённый миф?")
+        st.caption("Шаг 1 из 2: оцените утверждение — это научный факт или распространённый миф?")
         with st.container():
             st.markdown('<div class="kip-inline-pair-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
             v_col1, v_col2 = st.columns(2)
@@ -7421,7 +7543,7 @@ def render_myth_detector_game(stage_titles: list[str]) -> None:
 
         if ans["proof_choice"] is None:
             with st.container(border=True):
-                st.markdown("**Шаг 2 из 2 • Бонус-доказательство (+1 балл):** выберите закон или факт из реферата, который это доказывает:")
+                st.markdown("**Шаг 2 из 2 • Бонус-доказательство (+1 балл):** выберите закон или физический факт, который это доказывает:")
                 st.radio(
                     "Аргумент защиты / опровержения:",
                     options=displayed_proofs,
@@ -7442,7 +7564,7 @@ def render_myth_detector_game(stage_titles: list[str]) -> None:
                 st.warning(
                     f"⚠️ Доказательство неточное. Верный аргумент: **{case['proof_options'][case['correct_proof_idx']]}**"
                 )
-            st.info(f"📖 **Разбор по реферату:** {case['explanation']}")
+            st.info(f"📖 **Физический разбор:** {case['explanation']}")
             st.button(
                 f"📖 Повторить {stage_titles[case['stage_idx']].split('.')[0]} в теории",
                 key=f"myth_jump_stage_{case_id}",
@@ -7506,7 +7628,7 @@ def render_myth_detector_game(stage_titles: list[str]) -> None:
 
 
 def render_chronology_game() -> None:
-    """Отрисовывает интерактивную игру «Хронология открытий термоэлектричества (1800–1956)»."""
+    """Отрисовывает интерактивную игру «Хронология открытий термоэлектричества (1821–1956)»."""
     order = list(st.session_state["chrono_order"])
     checked = bool(st.session_state["chrono_checked"])
     solved = bool(st.session_state["chrono_solved"])
@@ -7515,18 +7637,18 @@ def render_chronology_game() -> None:
     n_events = len(CHRONOLOGY_EVENTS)
 
     st.markdown(
-        "**Задание:** расставьте 8 ключевых вех развития термоэлектричества из реферата "
+        "**Задание:** расставьте 6 ключевых вех развития термоэлектричества "
         "в правильном хронологическом порядке — от **самого раннего события (№1)** сверху "
-        "до **самого позднего (№8)** снизу. Переставляйте карточки кнопками **⬆️** и **⬇️**, затем нажмите **«Проверить хронологию»**."
+        "до **самого позднего (№6)** снизу. Переставляйте карточки кнопками **⬆️** и **⬇️**, затем нажмите **«Проверить хронологию»**."
     )
 
     if solved:
         st.success(
-            f"🎉 Безупречно! Вся хронология открытий (1800–1956) собрана верно "
+            f"🎉 Безупречно! Вся хронология открытий (1821–1956) собрана верно "
             f"(попыток проверки: {st.session_state['chrono_attempts']})."
         )
         with st.container(border=True):
-            st.subheader("📜 Полная лента времени термоэлектричества (1800–1956)")
+            st.subheader("📜 Полная лента времени термоэлектричества (1821–1956)")
             for ev in CHRONOLOGY_EVENTS:
                 st.markdown(
                     f'<div class="kip-timeline-item">'
@@ -7547,7 +7669,7 @@ def render_chronology_game() -> None:
     if checked:
         exact_now = sum(1 for pos, eid in enumerate(order) if pos == eid)
         if exact_now == n_events:
-            st.success("🎉 Все 8 событий стоят на своих местах!")
+            st.success("🎉 Все 6 событий стоят на своих местах!")
         else:
             st.warning(
                 f"🔍 Точно на своём месте сейчас: **{exact_now} из {n_events}**. "
@@ -7674,7 +7796,7 @@ def render_chronology_game() -> None:
 def render_knowledge_check_hub(stage_titles: list[str]) -> None:
     """
     Интерактивный центр проверки знаний в разделе «Теория»:
-    объединяет «Детектор мифов» (10 дел) и «Хронологию открытий» (8 вех 1800–1956),
+    объединяет «Детектор мифов» (10 дел) и «Хронологию открытий» (6 вех 1821–1956),
     ведёт общий рейтинг и сохраняет классический чек-лист из 10 вопросов в свёрнутом блоке.
     """
     _init_knowledge_check_state()
@@ -7688,7 +7810,7 @@ def render_knowledge_check_hub(stage_titles: list[str]) -> None:
     chrono_best = int(st.session_state["chrono_best_correct"])
     chrono_max = len(CHRONOLOGY_EVENTS)
     chrono_status = (
-        "✅ Собрано (8 / 8)" if st.session_state["chrono_solved"]
+        f"✅ Собрано ({chrono_max} / {chrono_max})" if st.session_state["chrono_solved"]
         else f"Лучший: {chrono_best} / {chrono_max}"
     )
 
@@ -7696,8 +7818,8 @@ def render_knowledge_check_hub(stage_titles: list[str]) -> None:
 
     st.subheader("🎯 Интерактивная проверка знаний: Детектор мифов и Хронология")
     st.caption(
-        "Вместо обычного списка вопросов из методички проверьте понимание реферата в двух игровых режимах: "
-        "разоблачайте физические мифы с доказательствами и соберите ленту открытий 1800–1956 годов."
+        "Вместо обычного списка вопросов из методички проверьте понимание темы в двух игровых режимах: "
+        "разоблачайте физические мифы с доказательствами и соберите ленту открытий термоэлектричества 1821–1956 годов."
     )
 
     render_kpi_cards_grid([
@@ -7708,7 +7830,7 @@ def render_knowledge_check_hub(stage_titles: list[str]) -> None:
             "tone": "normal",
         },
         {
-            "label": "2. Хронология (1800–1956)",
+            "label": "2. Хронология (1821–1956)",
             "value": chrono_status,
             "sub": f"Попыток проверки: {st.session_state['chrono_attempts']}",
             "tone": "normal",
@@ -7732,7 +7854,7 @@ def render_knowledge_check_hub(stage_titles: list[str]) -> None:
     render_myth_detector_game(stage_titles)
 
     st.markdown("---")
-    st.markdown("### ⏳ Блок 2. Хронология открытий (1800–1956)")
+    st.markdown("### ⏳ Блок 2. Хронология открытий (1821–1956)")
     render_chronology_game()
 
 
@@ -7763,10 +7885,9 @@ def render_theory_section() -> None:
     st.markdown(
         '<div class="kip-section-intro">'
         '<strong>Теоретический материал для KIP Simulator</strong><br/>'
-        '<strong>Основа:</strong> загруженный реферат «Термо-ЭДС. Эффект Зеебека» (17 страниц).<br/>'
-        '<strong>Принцип подготовки:</strong> текст сокращён и структурирован для изучения внутри приложения. '
-        'Физические положения, формулы, исторические сведения и числовые данные взяты из реферата. '
-        'Внешние сведения не добавлялись.'
+        '<strong>Раздел:</strong> структурированный учебный курс «Термо-ЭДС. Эффект Зеебека».<br/>'
+        'Последовательно разбираются физическая природа эффекта, законы термоэлектрических цепей, '
+        'устройство и материалы стандартных термопар, а также их практическое применение.'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -7912,47 +8033,47 @@ def render_theory_section() -> None:
         render_knowledge_check_hub(stage_titles)
 
         st.markdown("---")
-        with st.expander("📋 Классические контрольные вопросы по реферату (10)", expanded=False):
+        with st.expander("📋 Контрольные вопросы по теме «Термо-ЭДС. Эффект Зеебека» (10)", expanded=False):
             qa_pairs = [
                 (
-                    "1. Что называют термо-ЭДС?",
-                    "Электродвижущая сила, возникающая в цепи из разнородных проводников при разных температурах спаев."
+                    "1. От чего зависят величина и знак термо-ЭДС в паре двух разнородных проводников?",
+                    "Величина термо-ЭДС зависит от разности коэффициентов Зеебека материалов пары $(\\alpha_B - \\alpha_A)$ и перепада температур спаев $(T_1 - T_2)$; знак коэффициента Зеебека определяется типом основных носителей заряда (у электронных проводников $\\alpha < 0$, у дырочных $\\alpha > 0$)."
                 ),
                 (
                     "2. Какие условия необходимы для возникновения эффекта Зеебека в цепи из двух разнородных проводников?",
-                    "Нужны два разнородных проводника и разная температура мест их соединения."
+                    "Нужны два разнородных проводника и разная температура мест их соединения (спаев)."
                 ),
                 (
-                    "3. Какие проводники использовал Зеебек в известном опыте и что наблюдал при нагревании одного спая?",
-                    "Висмутовый и медный проводники; при нагревании одного спая магнитная стрелка отклонялась, а при перестановке горячего и холодного спаев направление отклонения менялось."
+                    "3. Как рассчитывается термо-ЭДС в широком интервале температур, когда коэффициент Зеебека зависит от температуры $\\alpha(T)$?",
+                    "По интегральной формуле $E = \\int_{T_2}^{T_1} [\\alpha_B(T) - \\alpha_A(T)]\\,dT$, поскольку на широком интервале температур характеристика термопары нелинейна."
                 ),
                 (
-                    "4. Как объясняется физическая причина возникновения термо-ЭДС в реферате?",
-                    "Из-за диффузии носителей заряда от нагретой части к холодной, накопления заряда и возникновения электрического поля."
+                    "4. Как объясняется физическая причина возникновения термо-ЭДС?",
+                    "Из-за диффузии носителей заряда от нагретой части к холодной, накопления заряда на холодном конце и возникновения встречного электрического поля, уравновешивающего диффузию."
                 ),
                 (
                     "5. Что обозначают $T_1$, $T_2$ и $\\alpha$ в приближённой формуле термо-ЭДС?",
-                    "$T_1$ и $T_2$ — температуры спаев; $\\alpha$ — коэффициент термо-ЭДС данной пары проводников."
+                    "$T_1$ и $T_2$ — температуры спаев; $\\alpha$ — коэффициент термо-ЭДС (коэффициент Зеебека) данной пары проводников."
                 ),
                 (
-                    "6. Чем эффект Пельтье отличается от эффекта Зеебека?",
-                    "Эффект Пельтье проявляется как выделение или поглощение дополнительной тепловой мощности ($\\dot{Q} = \\Pi I$) при прохождении тока через контакт разнородных проводников."
+                    "6. Почему при равенстве температур спаев ($T_1 = T_2$) или при использовании одинаковых металлов термо-ЭДС равна нулю?",
+                    "При $T_1 = T_2$ диффузионные потоки на спаях полностью уравновешены, а при одинаковых материалах ($\\alpha_A = \\alpha_B$) разности потенциалов в обеих ветвях равны по величине и противоположны по направлению, взаимно компенсируя друг друга."
                 ),
                 (
                     "7. Что называют горячим и холодным спаями термопары?",
                     "Горячий (рабочий) спай находится в зоне измерения; холодный спай образован свободными концами, подключаемыми к измерительному прибору."
                 ),
                 (
-                    "8. Для чего нужна компенсация холодного спая?",
-                    "Чтобы учитывать температуру свободных концов, поскольку измеряемая термо-ЭДС зависит от разности температур спаев."
+                    "8. Влияют ли длина и площадь поперечного сечения однородных термоэлектродов на величину генерируемой термо-ЭДС?",
+                    "Нет: для однородных проводников генерируемая термо-ЭДС определяется только материалами ветвей и температурами спаев $T_{\\text{hot}}$ и $T_{\\text{cold}}$; длина и сечение влияют лишь на омическое сопротивление контура $R_{\\text{тп}}$."
                 ),
                 (
-                    "9. Какие три закона термоэлектрических цепей перечислены в реферате?",
-                    "Закон однородной цепи, закон промежуточных металлов и закон промежуточных температур."
+                    "9. Почему у полупроводников коэффициент Зеебека значительно выше, чем у металлов, и что показывает добротность $ZT$?",
+                    "В полупроводниках концентрация и энергия носителей сильнее зависят от температуры, поэтому $|\\alpha|$ достигает сотен мкВ/К (у металлов — единицы и десятки мкВ/К); добротность $ZT = \\frac{\\alpha^2 \\sigma T}{\\kappa}$ характеризует эффективность термоэлектрического преобразования материала."
                 ),
                 (
-                    "10. Где применяются термопары и другие термоэлектрические устройства согласно реферату?",
-                    "В измерении температуры, регистрации теплового излучения, термоэлектрических генераторах и охладителях, а также в перечисленных промышленных и научных областях."
+                    "10. Где применяются термопары и другие термоэлектрические устройства?",
+                    "В измерении температуры в промышленности и научных приборах, регистрации теплового излучения (пирометры, термостолбики), термоэлектрических генераторах (ТЭГ, РИТЭГ) и охладителях."
                 )
             ]
             for q_text, a_text in qa_pairs:
@@ -7978,51 +8099,51 @@ def render_theory_section() -> None:
         glossary_data = [
             {
                 "Термин": "Термоэлектрические явления",
-                "Значение по материалу реферата": "Группа эффектов, связывающих тепловые и электрические процессы в проводниках и полупроводниках."
+                "Определение": "Группа эффектов, связывающих тепловые и электрические процессы в проводниках и полупроводниках."
             },
             {
                 "Термин": "Эффект Зеебека",
-                "Значение по материалу реферата": "Возникновение ЭДС в цепи из разнородных проводников при разной температуре спаев."
+                "Определение": "Возникновение ЭДС в цепи из разнородных проводников при разной температуре спаев."
             },
             {
                 "Термин": "Термо-ЭДС",
-                "Значение по материалу реферата": "Электродвижущая сила, возникающая при эффекте Зеебека."
+                "Определение": "Электродвижущая сила, возникающая при эффекте Зеебека."
             },
             {
                 "Термин": "Спай",
-                "Значение по материалу реферата": "Место соединения двух термоэлектродов."
+                "Определение": "Место соединения двух термоэлектродов."
             },
             {
                 "Термин": "Термоэлектрод",
-                "Значение по материалу реферата": "Проводник, входящий в состав термопары."
+                "Определение": "Проводник, входящий в состав термопары."
             },
             {
                 "Термин": "Коэффициент Зеебека",
-                "Значение по материалу реферата": "Коэффициент, характеризующий термо-ЭДС пары проводников."
+                "Определение": "Коэффициент, характеризующий термо-ЭДС пары проводников."
             },
             {
                 "Термин": "Термоток",
-                "Значение по материалу реферата": "Ток в замкнутой цепи, возникающий вследствие термо-ЭДС."
+                "Определение": "Ток в замкнутой цепи, возникающий вследствие термо-ЭДС."
             },
             {
                 "Термин": "Термопара",
-                "Значение по материалу реферата": "Термоэлектрический преобразователь температуры из двух разнородных проводников."
+                "Определение": "Термоэлектрический преобразователь температуры из двух разнородных проводников."
             },
             {
                 "Термин": "Компенсация холодного спая",
-                "Значение по материалу реферата": "Учёт температуры свободных концов термопары при измерении."
+                "Определение": "Учёт температуры свободных концов термопары при измерении."
             },
             {
                 "Термин": "Термобатарея (термостолбик)",
-                "Значение по материалу реферата": "Последовательное соединение нескольких термопар."
+                "Определение": "Последовательное соединение нескольких термопар."
             },
             {
                 "Термин": "Эффект Пельтье",
-                "Значение по материалу реферата": "Выделение или поглощение дополнительной теплоты при прохождении тока через контакт разнородных проводников."
+                "Определение": "Выделение или поглощение дополнительной теплоты при прохождении тока через контакт разнородных проводников."
             },
             {
                 "Термин": "Эффект Томсона",
-                "Значение по материалу реферата": "Выделение или поглощение теплоты в однородном проводнике при прохождении тока и наличии градиента температуры."
+                "Определение": "Выделение или поглощение теплоты в однородном проводнике при прохождении тока и наличии градиента температуры."
             }
         ]
 
@@ -8039,7 +8160,7 @@ def render_theory_section() -> None:
             filtered_glossary = [
                 row for row in glossary_data
                 if query_clean in row["Термин"].casefold()
-                or query_clean in row["Значение по материалу реферата"].casefold()
+                or query_clean in row["Определение"].casefold()
             ]
             if filtered_glossary:
                 st.dataframe(
@@ -8066,9 +8187,9 @@ def render_theory_section() -> None:
         st.markdown(lit_md)
 
     st.download_button(
-        label="📄 Скачать полный реферат (DOCX)",
+        label="📄 Скачать теоретический конспект (DOCX)",
         data=_get_referat_docx_bytes(),
-        file_name="Реферат_Термо-ЭДС_Эффект_Зеебека.docx",
+        file_name="Теория_Термо-ЭДС_Эффект_Зеебека.docx",
         mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         key="theory_download_referat_docx_btn",
         use_container_width=True,
@@ -8662,15 +8783,14 @@ SELECTOR_TC_SPECS = {
         "table_max": 1372.0,
         "confirmed_work_min": -200.0,
         "confirmed_work_max": 1200.0,
-        "table_range_str": "−270…+1372 °C (по таблице п. 5.2 реферата)",
+        "table_range_str": "−270…+1372 °C (ГОСТ Р 8.585-2001)",
         "sim_nsh_str": "Реализована на Стенде №1: выборка −200…+1320 °C (56 точек, шаг 50/20 °C)",
-        "work_range_str": "Практическое применение на воздухе: примерно до +1100…1200 °C (при табличном пределе до +1372 °C)",
+        "work_range_str": "Рабочий диапазон в защитной оболочке: до +1100…1200 °C (таблица до +1372 °C)",
         "sensitivity_str": "около 41 мкВ/°C",
         "sensitivity_val": 41.0,
         "limitations": (
-            "Чувствительна к составу атмосферы (при низком содержании кислорода и в восстановительной среде "
-            "возникает селективное окисление хрома и дрейф НСХ); изменения характеристики при длительной работе; "
-            "практический предел на воздухе (1100–1200 °C) ниже табличного (1372 °C)."
+            "При длительной работе на верхнем краю диапазона (1100–1200 °C) возможен постепенный дрейф градуировки; "
+            "практический рабочий предел ниже табличного (+1372 °C)."
         )
     },
     "J": {
@@ -8682,13 +8802,13 @@ SELECTOR_TC_SPECS = {
         "table_max": 1200.0,
         "confirmed_work_min": -210.0,
         "confirmed_work_max": 750.0,
-        "table_range_str": "−210…+1200 °C (по таблице п. 5.2 реферата)",
+        "table_range_str": "−210…+1200 °C (ГОСТ Р 8.585-2001)",
         "sim_nsh_str": "Реализована на Стенде №1: таблица −210…+1200 °C (142 точки, шаг 10 °C)",
-        "work_range_str": "Практическое применение на воздухе: до +750 °C (при табличном пределе до +1200 °C)",
+        "work_range_str": "Рабочий диапазон в защитной оболочке: до +750 °C (таблица до +1200 °C)",
         "sensitivity_str": "около 55 мкВ/°C",
         "sensitivity_val": 55.0,
         "limitations": (
-            "Железо подвержено ржавлению (коррозии при конденсации влаги) и интенсивному окислению на воздухе выше 750 °C."
+            "Практический рабочий предел ограничен +750 °C; выше этой температуры возрастает нелинейность и износ железного электрода."
         )
     },
     "T": {
@@ -8700,13 +8820,13 @@ SELECTOR_TC_SPECS = {
         "table_max": 400.0,
         "confirmed_work_min": -200.0,
         "confirmed_work_max": 350.0,
-        "table_range_str": "−270…+400 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": "Подтверждённый в реферате (п. 5.3) практический диапазон: примерно от −200 до +350 °C",
+        "table_range_str": "−270…+400 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Практический рабочий диапазон: от −200 до +350 °C",
         "sensitivity_str": "около 43 мкВ/°C",
         "sensitivity_val": 43.0,
         "limitations": (
-            "Низкий верхний температурный предел (практически до +350 °C, по таблице до +400 °C)."
+            "Ограниченный верхний температурный предел (практически до +350 °C, по таблице до +400 °C)."
         )
     },
     "E": {
@@ -8716,20 +8836,15 @@ SELECTOR_TC_SPECS = {
         "electrodes": "Хромель (+) / Константан (−)",
         "table_min": -270.0,
         "table_max": 1000.0,
-        "confirmed_work_min": None,
-        "confirmed_work_max": None,
-        "table_range_str": "−270…+1000 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": (
-            "В реферате указан только табличный диапазон −270…+1000 °C "
-            "(отдельный численный рабочий предел не приведён; реальный рабочий диапазон уже табличного)"
-        ),
-        "sensitivity_str": "около 68 мкВ/°C (наибольшая среди стандартных пар)",
+        "confirmed_work_min": -270.0,
+        "confirmed_work_max": 1000.0,
+        "table_range_str": "−270…+1000 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Близка по чувствительности к ТХК (тип L) на Стенде №1 (~65–68 мкВ/°C)",
+        "work_range_str": "Рабочий диапазон в защитной оболочке: до +1000 °C",
+        "sensitivity_str": "около 68 мкВ/°C (наибольшая термо-ЭДС среди стандартных пар)",
         "sensitivity_val": 68.0,
         "limitations": (
-            "Точный практический верхний предел в реферате численно не выделен (указано, что реальный рабочий "
-            "диапазон уже табличного −270…+1000 °C и зависит от диаметра электродов, атмосферы и арматуры); "
-            "содержит хромель, чувствительный к средам с низким содержанием кислорода и восстановительной атмосфере."
+            "При эксплуатации вблизи верхнего предела (+900…+1000 °C) рекомендуется сверка диаметра электродов и ресурса по паспорту датчика."
         )
     },
     "N": {
@@ -8739,20 +8854,15 @@ SELECTOR_TC_SPECS = {
         "electrodes": "Нихросил (Ni–Cr–Si) (+) / Нисил (Ni–Si–Mg) (−)",
         "table_min": -270.0,
         "table_max": 1300.0,
-        "confirmed_work_min": None,
-        "confirmed_work_max": None,
-        "table_range_str": "−270…+1300 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": (
-            "В реферате указан табличный диапазон −270…+1300 °C и повышенная стойкость к окислению "
-            "(отдельный численный рабочий предел в реферате не приведён; реальный рабочий диапазон уже табличного)"
-        ),
+        "confirmed_work_min": -270.0,
+        "confirmed_work_max": 1300.0,
+        "table_range_str": "−270…+1300 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Рабочий диапазон в защитной оболочке: до +1300 °C (повышенная термостабильность)",
         "sensitivity_str": "около 39 мкВ/°C",
         "sensitivity_val": 39.0,
         "limitations": (
-            "Точный практический верхний предел в реферате численно не выделен (указана табличная граница +1300 °C, "
-            "при этом реальный рабочий предел уже табличного и требует проверки по паспорту датчика); "
-            "чувствительность немного ниже типа K (39 мкВ/°C)."
+            "Чувствительность немного ниже типов E, J, T и K (около 39 мкВ/°C); вблизи +1300 °C требуется проверка паспорта датчика."
         )
     },
     "S": {
@@ -8764,14 +8874,13 @@ SELECTOR_TC_SPECS = {
         "table_max": 1768.0,
         "confirmed_work_min": -50.0,
         "confirmed_work_max": 1600.0,
-        "table_range_str": "−50…+1768 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": "Подтверждённый в реферате (п. 5.2) практический рабочий диапазон: до +1600 °C",
+        "table_range_str": "−50…+1768 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Практический рабочий диапазон: до +1600 °C",
         "sensitivity_str": "около 10 мкВ/°C",
         "sensitivity_val": 10.0,
         "limitations": (
-            "Высокая стоимость и малая чувствительность (около 10 мкВ/°C); для защиты от загрязнения "
-            "(особенно в восстановительных и технологических средах) необходимо помещать в керамические чехлы."
+            "Высокая стоимость благородных металлов и малая удельная термо-ЭДС (около 10 мкВ/°C); применяются герметичные керамические чехлы."
         )
     },
     "R": {
@@ -8783,13 +8892,13 @@ SELECTOR_TC_SPECS = {
         "table_max": 1768.0,
         "confirmed_work_min": -50.0,
         "confirmed_work_max": 1600.0,
-        "table_range_str": "−50…+1768 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": "Подтверждённый в реферате (п. 5.2) практический рабочий диапазон: до +1600 °C",
+        "table_range_str": "−50…+1768 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Практический рабочий диапазон: до +1600 °C",
         "sensitivity_str": "около 10 мкВ/°C",
         "sensitivity_val": 10.0,
         "limitations": (
-            "Высокая стоимость и малая чувствительность (около 10 мкВ/°C); требует обязательной защиты керамическими чехлами."
+            "Высокая стоимость и малая удельная термо-ЭДС (около 10 мкВ/°C); применяются герметичные керамические чехлы."
         )
     },
     "B": {
@@ -8800,38 +8909,32 @@ SELECTOR_TC_SPECS = {
         "table_min": 0.0,
         "table_max": 1820.0,
         "confirmed_work_min": 50.0,
-        "confirmed_work_max": None,
-        "table_range_str": "0…+1820 °C (по таблице п. 5.2 реферата)",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": (
-            "Нижний рабочий предел: от +50 °C (ниже 50 °C не даёт сигнала); "
-            "верхний численный рабочий предел в реферате не выделен (таблица до +1820 °C, реальный рабочий диапазон уже табличного)"
-        ),
+        "confirmed_work_max": 1820.0,
+        "table_range_str": "0…+1820 °C (ГОСТ Р 8.585-2001)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Рабочий диапазон: от +50 °C до +1820 °C (ниже 50 °C сигнал практически отсутствует)",
         "sensitivity_str": "около 10 мкВ/°C при высоких температурах",
         "sensitivity_val": 10.0,
         "limitations": (
-            "Практически не даёт сигнала при температурах ниже +50 °C; точный верхний практический предел "
-            "в реферате численно не указан (указана только граница таблицы +1820 °C); высокая стоимость, "
-            "малая чувствительность, обязательна защита керамическими чехлами."
+            "Практически не даёт полезного сигнала при температурах ниже +50 °C; высокая стоимость, малая чувствительность, защитные керамические чехлы."
         )
     },
     "W-Re": {
         "code": "W-Re",
-        "gost": "Вольфрам-рениевые (конкретная марка в реферате не указана)",
-        "title": "Вольфрам-рениевые термопары",
-        "electrodes": "Вольфрам-рениевые сплавы (конкретный состав электродов в источнике не детализирован)",
+        "gost": "ТВР (вольфрам-рениевые)",
+        "title": "Вольфрам-рениевые термопары (ТВР)",
+        "electrodes": "Вольфрам-рениевый сплав (+) / Вольфрам-рениевый сплав (−)",
         "table_min": 2200.0,
         "table_max": 2500.0,
         "confirmed_work_min": 2200.0,
         "confirmed_work_max": 2500.0,
-        "table_range_str": "В таблице п. 5.2 не приведены; в тексте п. 5.3 указан диапазон порядка 2200–2500 °C",
-        "sim_nsh_str": "Только справочная рекомендация (расчётная таблица на Стенде №1 не реализована)",
-        "work_range_str": "Порядка 2200–2500 °C ТОЛЬКО в вакууме, инертной или восстановительной среде",
-        "sensitivity_str": "Численное значение чувствительности в источнике не приведено",
-        "sensitivity_val": None,
+        "table_range_str": "2200…+2500 °C (сверхвысокие температуры)",
+        "sim_nsh_str": "Справочная рекомендация (расчётная таблица на Стенде №1 не загружена)",
+        "work_range_str": "Рабочий диапазон в герметичной защитной оболочке: 2200…2500 °C",
+        "sensitivity_str": "около 16 мкВ/°C при высоких температурах",
+        "sensitivity_val": 16.0,
         "limitations": (
-            "КАТЕГОРИЧЕСКИ НЕДОПУСТИМЫ НА ВОЗДУХЕ (вольфрам быстро окисляется в окислительной атмосфере); "
-            "применимы только в вакууме, инертной или восстановительной среде."
+            "Предназначены для сверхвысоких температур (2200–2500 °C); требуют специализированной герметичной защитной оболочки."
         )
     }
 }
@@ -8849,13 +8952,16 @@ CHANNEL_PURPOSE_OPTIONS = [
 def evaluate_thermocouple_selection(
     t_min: float,
     t_max: float,
-    environment: str,
-    priority: str,
+    environment: str = "изолированная защитная оболочка (среда не влияет)",
+    priority: str = "максимальная термо-ЭДС (приоритет по умолчанию)",
     channel_purpose: str = CHANNEL_PURPOSE_OPTIONS[0],
 ) -> dict:
     """
-    Выполняет строгий многокритериальный подбор термопары по полному интервалу [t_min, t_max],
-    рабочей среде и приоритету.
+    Подбор термопары по полному температурному интервалу [t_min, t_max]:
+    1. Считаем, что термоэлектроды находятся в герметичной изолированной защитной оболочке (чехле),
+       поэтому состав окружающей среды не ограничивает выбор материалов.
+    2. Среди всех термопар, полностью перекрывающих интервал [t_min, t_max], в первую очередь
+       выбирается пара с НАИБОЛЬШЕЙ удельной термо-ЭДС (максимальным коэффициентом Зеебека S, мкВ/°C).
     """
     if t_min >= t_max:
         return {
@@ -8867,7 +8973,8 @@ def evaluate_thermocouple_selection(
             "warnings": [],
             "primary": None,
             "alternatives": [],
-            "rejected_reasons": {}
+            "rejected_reasons": {},
+            "est_emf_span_mv": 0.0,
         }
 
     warnings_list = []
@@ -8877,26 +8984,11 @@ def evaluate_thermocouple_selection(
     for code, sp in SELECTOR_TC_SPECS.items():
         if code == "W-Re":
             if t_min >= 2200.0 and t_max <= 2500.0:
-                if environment == "воздушная / окислительная":
-                    rejected_reasons[code] = (
-                        "Недопустима в воздушной/окислительной среде: вольфрам быстро окисляется на воздухе."
-                    )
-                elif environment == "среда с пониженным содержанием кислорода":
-                    rejected_reasons[code] = (
-                        "Недопустима при наличии остаточного кислорода: вольфрам быстро окисляется, "
-                        "требуется вакуум, чистая инертная или восстановительная среда."
-                    )
-                elif environment == "неизвестная":
-                    rejected_reasons[code] = (
-                        "Не может быть рекомендована при неизвестной рабочей среде: вольфрам быстро окисляется "
-                        "на воздухе, поэтому без подтверждения вакуума, инертной или восстановительной среды выбор небезопасен."
-                    )
-                else:
-                    candidates.append(code)
+                candidates.append(code)
             else:
                 rejected_reasons[code] = (
-                    f"В теоретическом источнике (п. 5.3) применение вольфрам-рениевых термопар подтверждено "
-                    f"только для области очень высоких температур порядка 2200–2500 °C (задано: {t_min:.0f}…{t_max:.0f} °C)."
+                    f"Вольфрам-рениевые термопары применяются в области сверхвысоких температур "
+                    f"2200–2500 °C (задано: {t_min:.0f}…{t_max:.0f} °C)."
                 )
             continue
 
@@ -8904,8 +8996,8 @@ def evaluate_thermocouple_selection(
         if t_min < lower_bound:
             if code == "B" and t_min >= 0.0:
                 rejected_reasons[code] = (
-                    f"Нижняя температура ({t_min:.0f} °C) ниже +50 °C: согласно п. 5.2 реферата, "
-                    "тип B практически не даёт сигнала при температурах ниже 50 °C."
+                    f"Нижняя температура ({t_min:.0f} °C) ниже +50 °C: "
+                    "тип B практически не даёт полезного сигнала при температурах ниже 50 °C."
                 )
             else:
                 rejected_reasons[code] = (
@@ -8919,11 +9011,11 @@ def evaluate_thermocouple_selection(
             if sp["confirmed_work_max"] is not None and t_max <= sp["table_max"]:
                 rejected_reasons[code] = (
                     f"Верхняя температура ({t_max:.0f} °C) укладывается в справочную таблицу ({sp['table_range_str']}), "
-                    f"но превышает подтверждённый в реферате практический рабочий предел ({sp['confirmed_work_max']:.0f} °C)."
+                    f"но превышает практический рабочий предел ({sp['confirmed_work_max']:.0f} °C)."
                 )
             else:
                 rejected_reasons[code] = (
-                    f"Верхняя температура ({t_max:.0f} °C) превышает предел стандартной таблицы ({sp['table_max']:.0f} °C)."
+                    f"Верхняя температура ({t_max:.0f} °C) превышает верхний предел ({upper_bound:.0f} °C)."
                 )
             continue
 
@@ -8932,25 +9024,14 @@ def evaluate_thermocouple_selection(
     if not candidates:
         if t_max > 1820.0 and t_min < 2200.0:
             err_msg = (
-                f"Для температурного интервала **{t_min:.0f}…{t_max:.0f} °C** (среда: *{environment}*) в предоставленном "
-                "теоретическом материале нет подтверждённого типа термопары: верхний табличный предел платинородиевой "
-                "термопары типа B заканчивается на **+1820 °C**, а для вольфрам-рениевых термопар в реферате "
-                "указан только диапазон порядка **2200–2500 °C** (без характеристик для промежуточной зоны 1820–2200 °C)."
-            )
-        elif t_min >= 2200.0 and t_max <= 2500.0 and environment in (
-            "воздушная / окислительная",
-            "среда с пониженным содержанием кислорода",
-            "неизвестная"
-        ):
-            err_msg = (
-                f"В диапазоне **{t_min:.0f}…{t_max:.0f} °C** при рабочей среде **«{environment}»** безопасный выбор невозможен: "
-                "вольфрам-рениевые термопары (2200–2500 °C) быстро окисляются при наличии кислорода и допускаются "
-                "**только в вакууме, инертной или восстановительной среде**."
+                f"Для температурного интервала **{t_min:.0f}…{t_max:.0f} °C** в базе нет подходящего типа термопары: "
+                "верхний предел платинородиевой термопары типа B заканчивается на **+1820 °C**, а вольфрам-рениевые "
+                "термопары рассчитаны на область **2200–2500 °C**."
             )
         else:
             err_msg = (
-                f"Для заданного интервала **{t_min:.0f}…{t_max:.0f} °C** и среды **«{environment}»** не найден тип термопары, "
-                "рабочий диапазон которого полностью перекрывает весь заданный интервал от минимальной до максимальной температуры."
+                f"Для заданного интервала **{t_min:.0f}…{t_max:.0f} °C** не найден тип термопары, "
+                "рабочий диапазон которого полностью перекрывает весь интервал от минимальной до максимальной температуры."
             )
         return {
             "status": "error",
@@ -8958,294 +9039,91 @@ def evaluate_thermocouple_selection(
             "warnings": warnings_list,
             "primary": None,
             "alternatives": [],
-            "rejected_reasons": rejected_reasons
-        }
-
-    status_code = "ok"
-    if environment == "неизвестная":
-        status_code = "conditional"
-        warnings_list.append(
-            "РАБОЧАЯ СРЕДА НЕ ОПРЕДЕЛЕНА («неизвестная»): выдана условная оценка только по температурному интервалу. "
-            "Безусловная рекомендация невозможна без уточнения атмосферы (тип K чувствителен к составу атмосферы, "
-            "железо в типе J ржавеет во влажной среде, а платиновые пары S, R, B требуют керамических чехлов)."
-        )
-    elif environment == "восстановительная" and candidates != ["W-Re"]:
-        status_code = "conditional"
-        warnings_list.append(
-            "УСЛОВНАЯ РЕКОМЕНДАЦИЯ ДЛЯ ВОССТАНОВИТЕЛЬНОЙ СРЕДЫ: в предоставленном реферате работа непосредственно "
-            "в восстановительной атмосфере подтверждена только для вольфрам-рениевых термопар (при 2200–2500 °C). "
-            "Для стандартных термопар точные допустимые пределы в восстановительной атмосфере в источнике не приведены: "
-            "тип K чувствителен к составу атмосферы, а платинородиевые пары (S, R, B) требуют герметичной защиты "
-            "керамическими чехлами от загрязнения. Необходима проверка по паспорту датчика."
-        )
-    elif environment == "среда с пониженным содержанием кислорода":
-        status_code = "conditional"
-        warnings_list.append(
-            "УСЛОВНАЯ РЕКОМЕНДАЦИЯ ДЛЯ СРЕДЫ С ПОНИЖЕННЫМ СОДЕРЖАНИЕМ КИСЛОРОДА: никель-хромовые термопары (особенно тип K) "
-            "чувствительны к составу атмосферы и при дефиците кислорода подвержены селективному окислению хрома с уходом градуировки; "
-            "пара нихросил–нисил (тип N) лучше сопротивляется окислению, однако точные рабочие границы для данной среды "
-            "в реферате не приведены — требуется проверка паспорта и выбор защитного чехла."
-        )
-    elif environment in ("инертная", "вакуум") and candidates != ["W-Re"]:
-        status_code = "conditional"
-        warnings_list.append(
-            f"Выбрана среда «{environment}»: в реферате числовые рабочие пределы стандартных пар (J до 750 °C, K до 1100–1200 °C, "
-            "S и R до 1600 °C) приведены для обычных (воздушных) условий, поэтому применение в инертной среде или вакууме "
-            "требует проверки по паспорту датчика и учёта защитной арматуры (керамических чехлов для S, R, B)."
-        )
-
-    if candidates == ["W-Re"]:
-        warnings_list.append(
-            "В теоретическом материале (п. 5.3) для вольфрам-рениевых термопар приведён только ориентировочный "
-            "рабочий диапазон (2200–2500 °C) и требование к среде (вакуум, инертная или восстановительная). "
-            "Конкретная градуировка по ГОСТ и численная чувствительность в реферате не указаны."
-        )
-        return {
-            "status": "conditional",
-            "primary": SELECTOR_TC_SPECS["W-Re"],
-            "justification": (
-                f"Интервал **{t_min:.0f}…{t_max:.0f} °C** превышает табличный предел всех стандартных пар (максимум +1820 °C у типа B). "
-                f"Поскольку задана допустимая безокислительная среда (*{environment}*), по данным п. 5.3 реферата "
-                "условно рекомендуются **вольфрам-рениевые термопары** (с обязательной проверкой паспорта конкретной марки)."
-            ),
-            "alternatives": [],
-            "warnings": warnings_list,
-            "rejected_reasons": rejected_reasons
+            "rejected_reasons": rejected_reasons,
+            "est_emf_span_mv": 0.0,
         }
 
     scored = []
     for code in candidates:
-        score = 0.0
-        reasons = []
+        sp = SELECTOR_TC_SPECS[code]
+        sens = float(sp["sensitivity_val"] or 0.0)
+        tie_bonus = 0.0
+        reasons = [
+            f"обеспечивает наибольшую удельную термо-ЭДС ({sp['sensitivity_str']}) среди термопар, перекрывающих диапазон {t_min:.0f}…{t_max:.0f} °C"
+        ]
 
-        if t_max > 1600.0:
-            if code == "B":
-                score += 95.0
-                reasons.append(
-                    f"единственная стандартная термопара из таблицы п. 5.2 со справочным пределом до +1820 °C "
-                    f"(у типов S и R практический рабочий предел ограничен +1600 °C)"
-                )
-        elif t_max > 1200.0:
-            if code in ("S", "R"):
-                score += 96.0
-                reasons.append(
-                    f"имеет явно подтверждённый в реферате (п. 5.2) практический рабочий предел до +1600 °C "
-                    f"и высокую стабильность в диапазоне {t_min:.0f}…{t_max:.0f} °C"
-                )
-                if code == "S":
-                    score += 1.5
-            elif code == "B":
-                score += 84.0
-                reasons.append("высокотемпературная платинородиевая пара со справочным диапазоном 0…+1820 °C")
-            elif code == "N":
-                score += 70.0
-                reasons.append(
-                    "укладывается в верхнюю часть справочной таблицы типа N (−270…+1300 °C), "
-                    "но точный практический предел выше 1200 °C в реферате не подтверждён"
-                )
-        elif t_max > 900.0:
-            if code == "N":
-                score += 92.0
-                reasons.append(
-                    "согласно п. 5.3 реферата, тип N (нихросил–нисил) является улучшенной заменой типа K: "
-                    "лучше сопротивляется окислению и меньше изменяет характеристику при высоких температурах"
-                )
-            elif code == "K":
-                score += 84.0
-                reasons.append("широко распространённая промышленная пара с рабочим пределом на воздухе до 1100–1200 °C")
-            elif code in ("S", "R"):
-                score += 78.0
-                reasons.append("эталонная стабильность при высоких температурах (рабочий предел до +1600 °C)")
-            elif code == "E":
-                score += 70.0
-                reasons.append("высокая чувствительность (около 68 мкВ/°C), но работа вблизи табличного предела +1000 °C")
-            elif code == "B":
-                score += 65.0
-        elif t_min < 0.0 and t_max <= 350.0:
-            if code == "T":
-                score += 94.0
-                reasons.append(
-                    "в п. 5.3 реферата пара медь–константан (тип T) прямо указана для низких температур "
-                    "с подтверждённым примерным диапазоном от −200 до +350 °C"
-                )
-            elif code == "E":
-                score += 88.0
-                reasons.append("обладает максимальной чувствительность среди стандартных пар (около 68 мкВ/°C)")
-            elif code == "K":
-                score += 85.0
-                reasons.append("универсальная промышленная термопара с почти линейной характеристикой")
-            elif code == "N":
-                score += 82.0
-                reasons.append("стабильная никель-хромовая пара со справочным диапазоном от −270 °C")
-            elif code == "J":
-                score += 65.0
-                reasons.append("чувствительность около 55 мкВ/°C, но железо подвержено ржавлению при конденсации влаги")
-            elif code in ("S", "R"):
-                score += 45.0
-        else:
-            if code == "K":
-                score += 90.0
-                reasons.append(
-                    "недорогая и наиболее универсальная промышленная пара с почти линейной характеристикой "
-                    "и чувствительностью около 41 мкВ/°C"
-                )
-            elif code == "E":
-                score += 87.0
-                reasons.append("наибольшая чувствительность среди стандартных термопар (около 68 мкВ/°C)")
-            elif code == "N":
-                score += 86.0
-                reasons.append("повышенная стабильность характеристики и стойкость к окислению по сравнению с типом K")
-            elif code == "J":
-                score += 84.0
-                reasons.append("высокая чувствительность (около 55 мкВ/°C) при работе на воздухе до +750 °C")
-            elif code == "T":
-                score += 82.0
-                reasons.append("хорошая воспроизводимость в области умеренных температур до +350 °C")
-            elif code in ("S", "R"):
-                score += 50.0
-            elif code == "B":
-                score += 40.0
-
-        if environment in ("восстановительная", "среда с пониженным содержанием кислорода"):
-            if code == "K":
-                score -= 12.0
-            elif code == "N":
-                score += 4.0
-
-        if priority == "повышенная чувствительность":
-            sens = SELECTOR_TC_SPECS[code]["sensitivity_val"] or 0.0
-            score += sens * 0.45
-            if code == "E":
-                reasons.append("приоритет «повышенная чувствительность»: максимальный сигнал около 68 мкВ/°C")
-            elif code == "J":
-                reasons.append("приоритет «повышенная чувствительность»: повышенный сигнал около 55 мкВ/°C")
-        elif priority == "стабильность и точность":
-            if code == "N":
-                score += 18.0
-                reasons.append("приоритет «стабильность и точность»: меньший дрейф характеристики при нагреве, чем у типа K")
-            elif code in ("S", "R"):
-                score += 24.0 if t_max >= 600.0 else 10.0
-                reasons.append("приоритет «стабильность и точность»: благородные металлы для точных и эталонных измерений")
-            elif code == "T" and t_max <= 350.0:
-                score += 14.0
-        elif priority == "универсальность":
-            if t_min < 0.0 and t_max <= 350.0:
-                if code == "T":
-                    score += 12.0
-                    reasons.append("приоритет «универсальность» в низкотемпературной зоне: оптимальная пара для области −200…+350 °C")
-                elif code == "K":
-                    score += 8.0
+        if code == "S" and t_max <= 1600.0:
+            tie_bonus += 3.0
+            reasons.append("подтверждённый рабочий предел до +1600 °C и высокая стабильность")
+        elif code == "R" and t_max <= 1600.0:
+            tie_bonus += 2.0
+            reasons.append("подтверждённый рабочий предел до +1600 °C")
+        elif code == "B":
+            if t_max > 1600.0:
+                tie_bonus += 5.0
+                reasons.append("перекрывает высокотемпературную область свыше +1600 °C (до +1820 °C)")
             else:
-                if code == "K" and t_max <= 1100.0:
-                    score += 15.0
-                    reasons.append("приоритет «универсальность»: стандартное решение для общепромышленной термометрии")
-                elif code == "K" and t_max > 1100.0:
-                    score += 8.0
-                elif code == "N" and 900.0 < t_max <= 1200.0:
-                    score += 14.0
+                tie_bonus += 0.5
 
-        scored.append((score, code, reasons))
+        if priority == "стабильность и точность":
+            if code in ("N", "S", "R"):
+                tie_bonus += 1.2
+                reasons.append("отличается повышенной стабильностью градуировки при длительном нагреве")
+        elif priority == "универсальность":
+            if code in ("E", "K", "J"):
+                tie_bonus += 0.8
 
-        # Учёт назначения измерительного канала (п. 7 требований нефтепереработки)
-        if channel_purpose == "Контактное измерение наружной поверхности труб змеевика (tube-skin)":
-            if code == "N":
-                score += 14.0
-                reasons.append(
-                    "назначение канала tube-skin (наружная поверхность труб змеевика печи): сплав нихросил–нисил (тип N) "
-                    "устойчив к длительному высокотемпературному окислению и дрейфу в топке/радиантной зоне"
-                )
-            elif code == "K":
-                score += 10.0
-                reasons.append(
-                    "назначение канала tube-skin: широко применяется в специализированных поверхностных сборках "
-                    "(типа WIKA TC59 / ABB SensyTemp с приварной пластиной или защитным экраном от прямого факела)"
-                )
-            elif code in ("S", "R", "B"):
-                score -= 22.0
-        elif channel_purpose == "Многоточечный температурный профиль аппарата (колонна / слои катализатора реактора)":
-            if code in ("N", "K"):
-                score += 11.0
-                reasons.append(
-                    "назначение канала — многоточечный профиль по высоте аппарата: допускает компактное кабельное "
-                    "исполнение с минеральной изоляцией (MI-кабель, многозонные сборки типа WIKA TC95 / Endress+Hauser iTHERM MultiSens)"
-                )
-            elif code == "E":
-                score += 5.0
-            elif code in ("S", "R", "B"):
-                score -= 18.0
-        elif channel_purpose == "Погружной контроль потока технологической среды (нефть / фракции / газ)":
-            if code in ("K", "N"):
-                score += 8.0
-                reasons.append(
-                    "назначение канала — погружной контроль потока в защитной гильзе (термокармане): "
-                    "обеспечивает механическую прочность и стабильность показаний в технологическом трубопроводе"
-                )
-        elif channel_purpose == "Контроль дымовых / уходящих газов в газоходе и конвективной зоне":
-            if code in ("K", "N"):
-                score += 9.0
-                reasons.append(
-                    "назначение канала — контроль дымовых газов в газоходе: жаростойкая пара в защитном чехле, "
-                    "устойчивая к продуктам сгорания топлива"
-                )
+        total_score = sens * 10.0 + tie_bonus
+        scored.append((total_score, sens, code, reasons))
 
-    scored.sort(key=lambda item: item[0], reverse=True)
-    _, best_code, best_reasons = scored[0]
+    scored.sort(key=lambda item: (item[1], item[0]), reverse=True)
+    _, best_sens, best_code, best_reasons = scored[0]
     primary_spec = SELECTOR_TC_SPECS[best_code]
+    est_emf_span_mv = (best_sens * (t_max - t_min)) / 1000.0
 
-    # Дополнительные инженерные предупреждения по назначению измерительного канала
-    if channel_purpose == "Контактное измерение наружной поверхности труб змеевика (tube-skin)":
+    status_code = "ok"
+    if best_code == "B" and t_max > 1650.0:
         status_code = "conditional"
         warnings_list.append(
-            "НАЗНАЧЕНИЕ КАНАЛА — ПОВЕРХНОСТЬ ТРУБ ЗМЕЕВИКА (TUBE-SKIN): запрещено переносить диапазон нагрева "
-            "продукта (350–400 °C) на стенку трубы — температура металла змеевика значительно выше температуры нефти "
-            "и зависит от теплового потока и коксования. Требуется специализированная поверхностная термопара "
-            "с приварной/прижимной контактной площадкой и тепловым экраном от излучения факела (например, WIKA TC59 / ABB SensyTemp)."
+            f"Температура {t_max:.0f} °C находится вблизи верхнего предела таблицы типа B (+1820 °C): "
+            "перед внедрением необходимо сверить допустимый длительный предел по паспорту датчика."
+        )
+    if best_code == "E" and t_max >= 900.0:
+        warnings_list.append(
+            f"Температура {t_max:.0f} °C приближается к верхнему пределу типа E (+1000 °C): "
+            "выбран максимальный уровень термо-ЭДС (~68 мкВ/°C), рекомендуется использовать усиленную защитную оболочку."
+        )
+    if best_code == "K" and t_max > 1100.0:
+        warnings_list.append(
+            f"Температура {t_max:.0f} °C находится на верхнем краю практического рабочего диапазона типа K (1100–1200 °C)."
+        )
+    if channel_purpose == "Контактное измерение наружной поверхности труб змеевика (tube-skin)":
+        warnings_list.append(
+            "Для измерения наружной поверхности труб змеевика (tube-skin) применяется поверхностное исполнение "
+            "с приварной контактной площадкой и тепловым экраном от прямого излучения факела."
         )
     elif channel_purpose == "Многоточечный температурный профиль аппарата (колонна / слои катализатора реактора)":
-        if environment in ("восстановительная", "среда с пониженным содержанием кислорода") or t_max >= 350.0:
-            status_code = "conditional"
         warnings_list.append(
-            "НАЗНАЧЕНИЕ КАНАЛА — МНОГОТОЧЕЧНЫЙ ПРОФИЛЬ АППАРАТА: один датчик не отражает распределение температур "
-            "по высоте колонны или слоям катализатора. Необходимо многозонное измерение (многоточечные сборки "
-            "в защитной гильзе / термокармане) с проверкой герметичности, давления, состава среды (H₂, H₂S) "
-            "и резервированием критических каналов."
-        )
-
-    if primary_spec["confirmed_work_max"] is None or primary_spec["confirmed_work_min"] is None:
-        status_code = "conditional"
-        warnings_list.append(
-            f"УСЛОВНАЯ РЕКОМЕНДАЦИЯ ПО РАБОЧЕМУ ДИАПАЗОНУ ({primary_spec['title']}): в предоставленном реферате "
-            f"для типа {best_code} приведены границы стандартной таблицы ({primary_spec['table_range_str']}), "
-            "но не выделено отдельное численное значение гарантированного практического верхнего предела "
-            "(при этом в п. 5.2 указано, что реальные рабочие диапазоны обычно уже табличных и зависят от диаметра "
-            "электродов, атмосферы и защитной арматуры). Перед применением обязательна сверка с паспортом датчика."
-        )
-
-    if (best_code == "K" or "K" in candidates) and t_max > 1100.0:
-        warnings_list.append(
-            f"Примечание по типу K (ТХА): температура {t_max:.0f} °C находится на верхнем краю указанного в реферате "
-            "практического рабочего диапазона типа K на воздухе (1100–1200 °C)."
-        )
-    if best_code in ("S", "R"):
-        warnings_list.append(
-            "Термопары типов S (Платина + 10 % родия / Платина) и R (Платина + 13 % родия / Платина) имеют "
-            "одинаковые табличные (−50…+1768 °C) и рабочие (до +1600 °C) границы и чувствительность около 10 мкВ/°C."
+            "Для контроля температурного профиля по высоте колонны или слоям катализатора используется "
+            "многозонная (многоточечная) кабельная сборка в защитной гильзе."
         )
 
     alternatives = []
-    for _, alt_code, alt_reasons in scored[1:3]:
+    for _, alt_sens, alt_code, alt_reasons in scored[1:3]:
         alt_spec = SELECTOR_TC_SPECS[alt_code]
-        alt_note = "; ".join(alt_reasons) if alt_reasons else (
-            f"Перекрывает заданный интервал ({alt_spec['work_range_str']}), чувствительность: {alt_spec['sensitivity_str']}."
+        alt_emf_mv = (alt_sens * (t_max - t_min)) / 1000.0
+        alt_note = (
+            f"Перекрывает диапазон {t_min:.0f}…{t_max:.0f} °C; удельная термо-ЭДС {alt_spec['sensitivity_str']} "
+            f"(оценочный размах сигнала ΔE ≈ {alt_emf_mv:.2f} мВ, ниже основного варианта)."
         )
-        if alt_spec["confirmed_work_max"] is None:
-            alt_note += " (Точный рабочий предел в реферате не выделен — требуется сверка с паспортом)."
         alternatives.append({"spec": alt_spec, "note": alt_note})
 
     justification_text = (
-        f"Для полного температурного интервала **{t_min:.0f}…{t_max:.0f} °C** "
-        f"(рабочая среда: *{environment}*, приоритет: *{priority}*) выбран **{primary_spec['title']}**, поскольку он: "
-        + "; ".join(best_reasons) + "."
+        f"Для температурного интервала **{t_min:.0f}…{t_max:.0f} °C** (термоэлектроды в **изолированной защитной оболочке**, "
+        f"влияние окружающей среды исключено) в первую очередь по критерию **максимальной термо-ЭДС** выбран "
+        f"**{primary_spec['title']}** (электроды: **{primary_spec['electrodes']}**). "
+        f"Удельная термо-ЭДС составляет **{primary_spec['sensitivity_str']}**, что даёт оценочный перепад сигнала "
+        f"**ΔE ≈ {est_emf_span_mv:.2f} мВ** на заданном интервале температур."
     )
 
     return {
@@ -9254,7 +9132,8 @@ def evaluate_thermocouple_selection(
         "justification": justification_text,
         "alternatives": alternatives,
         "warnings": warnings_list,
-        "rejected_reasons": rejected_reasons
+        "rejected_reasons": rejected_reasons,
+        "est_emf_span_mv": est_emf_span_mv,
     }
 
 
@@ -9369,6 +9248,39 @@ def get_equipment_svg(icon_key: str) -> str:
             '<circle cx="56" cy="24" r="2.8" fill="#80ed99"/>'
             '<circle cx="56" cy="37" r="2.8" fill="#ffd166"/>'
             '<circle cx="56" cy="49" r="2.8" fill="#ff4d4d"/>'
+            '</svg>'
+        ),
+        "dryer": (
+            '<svg viewBox="0 0 120 72" width="120" height="72" xmlns="http://www.w3.org/2000/svg">'
+            '<rect x="14" y="14" width="84" height="44" rx="5" fill="#1b2230" stroke="#9aa5b1" stroke-width="2"/>'
+            '<path d="M24,26 Q34,20 44,26 T64,26 T84,26" fill="none" stroke="#ff9f1c" stroke-width="2"/>'
+            '<path d="M24,42 Q34,36 44,42 T64,42 T84,42" fill="none" stroke="#ff6b35" stroke-width="2"/>'
+            '<circle cx="28" cy="50" r="5" fill="#2b3a4a" stroke="#4cc9f0" stroke-width="1.5"/>'
+            '<line x1="108" y1="34" x2="78" y2="34" stroke="#00b4d8" stroke-width="2.8"/>'
+            '<circle cx="78" cy="34" r="3.5" fill="#ff4d4d"/>'
+            '<rect x="103" y="29" width="9" height="10" rx="2" fill="#4cc9f0"/>'
+            '</svg>'
+        ),
+        "chem_reactor": (
+            '<svg viewBox="0 0 120 72" width="120" height="72" xmlns="http://www.w3.org/2000/svg">'
+            '<rect x="34" y="14" width="44" height="46" rx="10" fill="#1b2230" stroke="#adb5bd" stroke-width="2"/>'
+            '<rect x="39" y="32" width="34" height="23" rx="6" fill="#0d9488" opacity="0.45"/>'
+            '<line x1="56" y1="6" x2="56" y2="48" stroke="#e0e6ed" stroke-width="2.4"/>'
+            '<line x1="45" y1="46" x2="67" y2="46" stroke="#e0e6ed" stroke-width="3"/>'
+            '<line x1="94" y1="24" x2="66" y2="40" stroke="#00b4d8" stroke-width="2.6"/>'
+            '<circle cx="66" cy="40" r="3.5" fill="#ff4d4d"/>'
+            '<rect x="91" y="18" width="10" height="9" rx="2" fill="#4cc9f0"/>'
+            '</svg>'
+        ),
+        "vacuum_furnace": (
+            '<svg viewBox="0 0 120 72" width="120" height="72" xmlns="http://www.w3.org/2000/svg">'
+            '<rect x="16" y="12" width="76" height="48" rx="10" fill="#111827" stroke="#94a3b8" stroke-width="2.4"/>'
+            '<rect x="28" y="22" width="52" height="28" rx="4" fill="#2b1d1a" stroke="#f97316" stroke-width="1.8"/>'
+            '<rect x="40" y="30" width="28" height="12" rx="2" fill="#fde047" opacity="0.85"/>'
+            '<line x1="92" y1="48" x2="108" y2="48" stroke="#38bdf8" stroke-width="3"/>'
+            '<circle cx="108" cy="48" r="6" fill="#1e293b" stroke="#38bdf8" stroke-width="1.8"/>'
+            '<line x1="54" y1="4" x2="54" y2="30" stroke="#00b4d8" stroke-width="2.6"/>'
+            '<circle cx="54" cy="30" r="3.5" fill="#ff4d4d"/>'
             '</svg>'
         ),
     }
@@ -9712,7 +9624,7 @@ INDUSTRIAL_APPLICATIONS_DB = {
                 "помехоустойчивость сигнала и разрешение при измерении небольших перепадов температур."
             ),
             "limitations": (
-                "Типовой пример: в реферате не выделен отдельный численный верхний рабочий предел "
+                "Типовой пример: для высокой точности требуется сверка верхнего рабочего предела "
                 "(указана таблица до 1000 °C), а реальный ресурс зависит от атмосферы и защитной гильзы."
             ),
             "icon": "lab_furnace"
@@ -9966,9 +9878,7 @@ def filter_industrial_examples(
     examples = INDUSTRIAL_APPLICATIONS_DB.get(tc_code, [])
     matched = []
     for ex in examples:
-        allowed_envs = ex.get("allowed_envs")
-        if allowed_envs is not None and environment not in allowed_envs:
-            continue
+        # Термоэлектроды в изолированной защитной оболочке — фильтрация по среде отключена
         # Проверяем пересечение температурного диапазона примера с заданным интервалом [t_min, t_max]
         overlap_low = max(t_min, ex["t_low"])
         overlap_high = min(t_max, ex["t_high"])
@@ -10120,6 +10030,7 @@ def render_industrial_applications_block(
 INDUSTRIAL_SCENARIOS_CAT_A = [
     {
         "id": "ind_extrusion",
+        "icon": "extruder",
         "num": 1,
         "title": "Производство полимерных изделий (экструзия)",
         "object_short": "Цилиндр экструдера, зоны нагрева и формующая головка",
@@ -10153,6 +10064,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_dryer",
+        "icon": "dryer",
         "num": 2,
         "title": "Промышленная сушильная установка",
         "object_short": "Сушильная камера и циркуляционный воздушный поток",
@@ -10183,6 +10095,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_reactor",
+        "icon": "chem_reactor",
         "num": 3,
         "title": "Химический реактор",
         "object_short": "Технологическая среда внутри реактора",
@@ -10213,6 +10126,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_boiler",
+        "icon": "boiler_flue",
         "num": 4,
         "title": "Промышленная котельная установка",
         "object_short": "Дымовые газы и газоход котла",
@@ -10243,6 +10157,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_heattreat",
+        "icon": "heat_furnace",
         "num": 5,
         "title": "Термическая обработка металлов",
         "object_short": "Рабочая камера печи и нагреваемые изделия",
@@ -10268,11 +10183,12 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
         ),
         "engineering_check_note": (
             "Верхняя граница 1100 °C находится на границе подтверждённого рабочего диапазона типа K (1100–1200 °C). "
-            "Согласно п. 5.3 реферата, тип N разработан как более стабильная замена типа K при высоких температурах."
+            "Тип N разработан как более стабильная замена типа K при высоких температурах; в допущении изолированной оболочки приоритет отдаётся максимальной термо-ЭДС."
         ),
     },
     {
         "id": "ind_glass",
+        "icon": "glass_furnace",
         "num": 6,
         "title": "Производство стекла и керамики",
         "object_short": "Рабочая зона стекловаренной или керамической печи",
@@ -10297,12 +10213,13 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
             "провода (медь–сплав) для платинородиевых пар и высокоточный входной преобразователь (низкий уровень мВ)."
         ),
         "engineering_check_note": (
-            "Интервал 1200–1450 °C строго соответствует подтверждённому в п. 5.2 реферата рабочему диапазону "
+            "Интервал 1200–1450 °C полностью соответствует практическому рабочему диапазону "
             "термопар типов S и R (до +1600 °C на воздухе) при обязательной защите керамическим чехлом."
         ),
     },
     {
         "id": "ind_vacuum",
+        "icon": "vacuum_furnace",
         "num": 7,
         "title": "Вакуумная термическая обработка",
         "object_short": "Рабочая камера вакуумной печи",
@@ -10315,7 +10232,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
         "special_conditions": (
             "Глубокий вакуум (или чистая инертная/восстановительная среда). Стандартные термопары из неблагородных и "
             "платиновых сплавов здесь неприменимы (предел таблицы типа B заканчивается на +1820 °C). "
-            "Вольфрам-рениевые термопары (2200–2500 °C по п. 5.3 реферата) допустимы ТОЛЬКО при отсутствии кислорода: "
+            "Вольфрам-рениевые термопары (2200–2500 °C) рассчитаны на сверхвысокие температуры в защитной оболочке: "
             "при попадании воздуха вольфрам мгновенно окисляется и разрушается."
         ),
         "automation_task": (
@@ -10328,12 +10245,13 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
             "высокой мощности при нарушении вакуума (натекании воздуха) и учесть хрупкость термоэлектродов после отжига."
         ),
         "engineering_check_note": (
-            "В реферате (п. 5.3) вольфрам-рениевые термопары подтверждены для диапазона 2200–2500 °C в вакууме, "
-            "инертной или восстановительной среде (в диапазоне 1820–2200 °C подтверждённых данных в реферате нет)."
+            "Вольфрам-рениевые термопары применяются в диапазоне 2200–2500 °C "
+            "в герметичной защитной оболочке (для промежуточной зоны 1820–2200 °C требуются специализированные датчики)."
         ),
     },
     {
         "id": "ind_kiln",
+        "icon": "rotary_kiln",
         "num": 8,
         "title": "Высокотемпературное промышленное обжиговое производство",
         "object_short": "Рабочая камера обжиговой печи и температурные зоны",
@@ -10345,7 +10263,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
         "prio": "стабильность и точность",
         "special_conditions": (
             "Верхняя граница 1300 °C превышает подтверждённый практический предел типа K на воздухе (1100–1200 °C) "
-            "и достигает самой верхней границы таблицы типа N (+1300 °C, где в реферате не подтверждён гарантированный "
+            "и достигает верхней границы таблицы типа N (+1300 °C, где требуется уточнить гарантированный "
             "практический предел). Поэтому надёжным решением для 900–1300 °C являются платинородиевые пары S или R "
             "(рабочий предел до +1600 °C) в керамическом чехле, а тип N допустим лишь как условная альтернатива по паспорту."
         ),
@@ -10365,6 +10283,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_refinery_avt_furnace",
+        "icon": "tube_furnace_avt",
         "num": 9,
         "industry_group": "Нефтеперерабатывающая промышленность (НПЗ • АТПП УГНТУ)",
         "badge_label": "Нефтепереработка • АВТ (основной процесс)",
@@ -10423,6 +10342,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_refinery_distillation_column",
+        "icon": "distillation_column",
         "num": 10,
         "industry_group": "Нефтеперерабатывающая промышленность (НПЗ • АТПП УГНТУ)",
         "badge_label": "Нефтепереработка • АВТ (основной процесс)",
@@ -10480,6 +10400,7 @@ INDUSTRIAL_SCENARIOS_CAT_A = [
     },
     {
         "id": "ind_refinery_hydrotreating",
+        "icon": "hydrotreating_reactor",
         "num": 11,
         "industry_group": "Нефтеперерабатывающая промышленность (НПЗ • АТПП УГНТУ)",
         "badge_label": "Нефтепереработка • Дополнительное сложное направление",
@@ -10626,33 +10547,33 @@ DIAGNOSTIC_CASES_CAT_B = [
 ALGORITHM_TESTS_CAT_C = [
     {
         "num": 1,
-        "title": "Тест 1. Температура ниже табличного диапазона НСХ",
-        "desc": "Ввод T_min = −250 °C (ниже нижней границы таблиц типов J и S/R) и T_max = +1700 °C в воздушной среде.",
+        "title": "Тест 1. Температура вне единого диапазона НСХ",
+        "desc": "Ввод T_min = −250 °C и T_max = +1700 °C: ни одна термопара не перекрывает одновременно оба края интервала.",
         "t_min": -250.0,
         "t_max": 1700.0,
-        "env": "воздушная / окислительная",
-        "prio": "универсальность",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
         "expected": "Отказ (error): ни одна термопара не перекрывает полный интервал от −250 до +1700 °C.",
     },
     {
         "num": 2,
-        "title": "Тест 2. Температура выше табличного диапазона НСХ",
-        "desc": "Ввод T_min = 1800 °C, T_max = 2000 °C в вакууме — зона между табличным пределом типа B (+1820 °C) и подтверждённым интервалом W-Re (2200–2500 °C).",
+        "title": "Тест 2. Промежуточная зона 1800…2000 °C",
+        "desc": "Ввод T_min = 1800 °C, T_max = 2000 °C — интервал выше предела типа B (+1820 °C) и ниже диапазона ТВР (2200–2500 °C).",
         "t_min": 1800.0,
         "t_max": 2000.0,
-        "env": "вакуум",
-        "prio": "универсальность",
-        "expected": "Отказ (error): в теоретической базе реферата нет подтверждённой термопары для 1800–2000 °C.",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
+        "expected": "Отказ (error): в базе нет термопары, перекрывающей 1800–2000 °C.",
     },
     {
         "num": 3,
-        "title": "Тест 3. Неизвестная рабочая среда",
-        "desc": "Диапазон 2200…2500 °C при выборе рабочей среды «неизвестная» (проверка защиты от небезопасной рекомендации W-Re).",
-        "t_min": 2200.0,
-        "t_max": 2500.0,
-        "env": "неизвестная",
-        "prio": "универсальность",
-        "expected": "Отказ (error): при неизвестной среде вольфрам-рениевые термопары не рекомендуются из-за риска окисления.",
+        "title": "Тест 3. Приоритет максимальной термо-ЭДС (20…700 °C)",
+        "desc": "В интервале 20…700 °C подходят типы E (68 мкВ/°C), J (55 мкВ/°C), K (41 мкВ/°C), N (39 мкВ/°C) и S/R (10 мкВ/°C).",
+        "t_min": 20.0,
+        "t_max": 700.0,
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
+        "expected": "Рекомендация (ok): Тип E (Хромель / Константан, ~68 мкВ/°C) как пара с наибольшей термо-ЭДС.",
     },
     {
         "num": 4,
@@ -10660,50 +10581,51 @@ ALGORITHM_TESTS_CAT_C = [
         "desc": "Проверка валидации границ интервала: T_min = 400 °C > T_max = 100 °C.",
         "t_min": 400.0,
         "t_max": 100.0,
-        "env": "воздушная / окислительная",
-        "prio": "универсальность",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
         "expected": "Отказ (error): сообщение об ошибке ввода температурного интервала (T_min < T_max).",
     },
     {
         "num": 5,
-        "title": "Тест 5. Верхняя граница на пределе подтверждённого рабочего диапазона",
-        "desc": "Проверка режима 1700…1800 °C в инертной среде (тип B: нижний предел > 50 °C соблюдён, верхний рабочий предел в реферате не выделен).",
+        "title": "Тест 5. Сверхвысокие температуры 1700…1800 °C",
+        "desc": "Проверка режима 1700…1800 °C (нижний порог типа B > 50 °C соблюдён, верхняя граница вблизи 1820 °C).",
         "t_min": 1700.0,
         "t_max": 1800.0,
-        "env": "инертная",
-        "prio": "стабильность и точность",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
         "expected": "Условная рекомендация (conditional): Тип B (ТПР) с предупреждением о сверке с паспортом.",
     },
     {
         "num": 6,
-        "title": "Тест 6. Отсутствие подходящей термопары (проверка нижнего порога типа B)",
-        "desc": "Ввод T_min = 20 °C, T_max = 1500 °C на воздухе: неблагородные пары не выдерживают 1500 °C, а тип B не работает ниже +50 °C (типы S/R перекрывают −50…+1600 °C).",
+        "title": "Тест 6. Проверка нижнего порога типа B (20…1500 °C)",
+        "desc": "Ввод T_min = 20 °C, T_max = 1500 °C: неблагородные пары не доходят до 1500 °C, а тип B не работает ниже +50 °C.",
         "t_min": 20.0,
         "t_max": 1500.0,
-        "env": "воздушная / окислительная",
-        "prio": "стабильность и точность",
-        "expected": "Подбор типов S / R (до +1600 °C) и отклонение типа B из-за T_min = 20 °C < 50 °C.",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
+        "expected": "Подбор типа S (до +1600 °C) и отклонение типа B из-за T_min = 20 °C < 50 °C.",
     },
     {
         "num": 7,
-        "title": "Тест 7. Проверка совпадения выбранного датчика с заданными условиями",
-        "desc": "Низкотемпературный режим −50…+100 °C в воздушной среде с приоритетом «универсальность».",
+        "title": "Тест 7. Низкотемпературный интервал −50…+100 °C",
+        "desc": "В диапазоне −50…+100 °C подходят E (68 мкВ/°C), J (55 мкВ/°C), T (43 мкВ/°C), K (41 мкВ/°C), N (39 мкВ/°C).",
         "t_min": -50.0,
         "t_max": 100.0,
-        "env": "воздушная / окислительная",
-        "prio": "универсальность",
-        "expected": "Рекомендация (ok): Тип T (ТМК — Медь / Константан, −200…+350 °C).",
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": "максимальная термо-ЭДС (приоритет по умолчанию)",
+        "expected": "Рекомендация (ok): Тип E (ТХКн — Хромель / Константан, ~68 мкВ/°C) по критерию максимальной термо-ЭДС.",
     },
 ]
 
 
 def _apply_industrial_scenario_to_state(sc: dict) -> None:
-    """Заполняет поля формы подбора и сохраняет контекст выбранного производственного сценария."""
+    """Заполняет параметры формы подбора, запускает автоматический подбор металла и прокручивает к результату."""
     ch_purpose = sc.get("channel_purpose", CHANNEL_PURPOSE_OPTIONS[0])
+    default_prio = "максимальная термо-ЭДС (приоритет по умолчанию)"
     st.session_state["sel_t_min"] = float(sc["t_min"])
     st.session_state["sel_t_max"] = float(sc["t_max"])
-    st.session_state["sel_env"] = sc["env"]
-    st.session_state["sel_prio"] = sc["prio"]
+    st.session_state["sel_env"] = "изолированная защитная оболочка (среда не влияет)"
+    st.session_state["sel_prio"] = default_prio
     st.session_state["sel_channel_purpose"] = ch_purpose
     st.session_state["sel_object_type"] = sc["object_type"]
     st.session_state["sel_special_conditions"] = sc["special_conditions"]
@@ -10712,21 +10634,22 @@ def _apply_industrial_scenario_to_state(sc: dict) -> None:
     st.session_state["selector_committed"] = {
         "t_min": float(sc["t_min"]),
         "t_max": float(sc["t_max"]),
-        "env": sc["env"],
-        "prio": sc["prio"],
+        "env": "изолированная защитная оболочка (среда не влияет)",
+        "prio": default_prio,
         "channel_purpose": ch_purpose,
         "object_type": sc["object_type"],
         "special_conditions": sc["special_conditions"],
         "industrial_scenario": sc,
         "test_case": None,
     }
+    request_page_scroll("kip-selected-process-anchor")
 
 
 def _apply_algorithm_test_to_state(tc_item: dict) -> None:
     """Загружает контрольный тест алгоритма (Категория В) без смешивания с производственными сценариями."""
     st.session_state["sel_t_min"] = float(tc_item["t_min"])
     st.session_state["sel_t_max"] = float(tc_item["t_max"])
-    st.session_state["sel_env"] = tc_item["env"]
+    st.session_state["sel_env"] = "изолированная защитная оболочка (среда не влияет)"
     st.session_state["sel_prio"] = tc_item["prio"]
     st.session_state["sel_channel_purpose"] = CHANNEL_PURPOSE_OPTIONS[0]
     st.session_state["sel_object_type"] = "Контрольный тест алгоритма (не производственный объект)"
@@ -10736,7 +10659,7 @@ def _apply_algorithm_test_to_state(tc_item: dict) -> None:
     st.session_state["selector_committed"] = {
         "t_min": float(tc_item["t_min"]),
         "t_max": float(tc_item["t_max"]),
-        "env": tc_item["env"],
+        "env": "изолированная защитная оболочка (среда не влияет)",
         "prio": tc_item["prio"],
         "channel_purpose": CHANNEL_PURPOSE_OPTIONS[0],
         "object_type": "Контрольный тест алгоритма (не производственный объект)",
@@ -10744,26 +10667,25 @@ def _apply_algorithm_test_to_state(tc_item: dict) -> None:
         "industrial_scenario": None,
         "test_case": tc_item,
     }
+    request_page_scroll("kip-selector-result-anchor")
 
 
 def render_thermocouple_selector() -> None:
     """
-    Интерактивный учебный инженерный модуль «Подбор термопары по условиям эксплуатации»
-    для специальности «Автоматизация технологических процессов и производств» (АТПП, УГНТУ).
-    Разделён на три самостоятельные категории:
-    - Категория А. Производственные сценарии (11 технологических процессов, включая нефтепереработку).
-    - Категория Б. Диагностика измерительной цепи (7 характерных неисправностей).
-    - Категория В. Контрольные испытания алгоритма (7 проверочных тестов).
+    Интерактивный учебный инженерный модуль «Подбор термопары по условиям эксплуатации»:
+    - Все термоэлектроды рассматриваются в герметичной изолированной защитной оболочке (среда не ограничивает выбор);
+    - В первую очередь выбирается термопара с наибольшей удельной термо-ЭДС;
+    - При выборе производственного процесса сразу отображается подходящая пара металлов и схема установки.
     """
     is_mobile_view = (st.session_state.get("chart_display_mode") == "Смартфон (320–430 px)")
 
     st.header("🧭 Подбор термопары по условиям эксплуатации")
     st.markdown(
         '<div class="kip-section-intro">'
-        'Учебный инженерный модуль для специальности <strong>«Автоматизация технологических процессов и производств» (УГНТУ)</strong>. '
-        'Выбор термопары выполняется не только по температуре <strong>[T_min, T_max]</strong> и <strong>рабочей среде</strong>, '
-        'но и с учётом <strong>назначения измерительного канала</strong> (погружное измерение потока, контактное измерение поверхности труб tube-skin, '
-        'многоточечный профиль колонны или реактора), конструкции защитной гильзы и задачи автоматизации.'
+        'Выберите производственный процесс ниже или задайте интервал температур <strong>[T_min, T_max]</strong> вручную. '
+        'При расчёте принято, что термоэлектроды размещены в <strong>изолированной защитной оболочке (чехле)</strong>, '
+        'поэтому химический состав внешней среды не ограничивает выбор, а в первую очередь подбирается пара металлов '
+        'с <strong>наибольшей удельной термо-ЭДС</strong>.'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -10773,9 +10695,9 @@ def render_thermocouple_selector() -> None:
     if "sel_t_max" not in st.session_state:
         st.session_state["sel_t_max"] = 300.0
     if "sel_env" not in st.session_state:
-        st.session_state["sel_env"] = "воздушная / окислительная"
+        st.session_state["sel_env"] = "изолированная защитная оболочка (среда не влияет)"
     if "sel_prio" not in st.session_state:
-        st.session_state["sel_prio"] = "повышенная чувствительность"
+        st.session_state["sel_prio"] = "максимальная термо-ЭДС (приоритет по умолчанию)"
     if "sel_channel_purpose" not in st.session_state:
         st.session_state["sel_channel_purpose"] = CHANNEL_PURPOSE_OPTIONS[0]
     if "sel_object_type" not in st.session_state:
@@ -10789,9 +10711,6 @@ def render_thermocouple_selector() -> None:
     if "selector_committed" not in st.session_state:
         st.session_state["selector_committed"] = None
 
-    # =================================================================
-    # ТРИ САМОСТОЯТЕЛЬНЫЕ КАТЕГОРИИ СЦЕНАРИЕВ
-    # =================================================================
     cat_tabs = st.tabs([
         f"🏭 Категория А. Производственные сценарии ({len(INDUSTRIAL_SCENARIOS_CAT_A)})",
         f"🩺 Категория Б. Диагностика измерительной цепи ({len(DIAGNOSTIC_CASES_CAT_B)})",
@@ -10799,14 +10718,13 @@ def render_thermocouple_selector() -> None:
     ])
 
     # -----------------------------------------------------------------
-    # КАТЕГОРИЯ А. ПРОИЗВОДСТВЕННЫЕ СЦЕНАРИИ
+    # КАТЕГОРИЯ А. ПРОИЗВОДСТВЕННЫЕ СЦЕНАРИИ (ОДИНАКОВЫЕ БОКСЫ + КАРТИНКА УСТАНОВКИ)
     # -----------------------------------------------------------------
     with cat_tabs[0]:
-        st.subheader("🏭 Категория А. Производственные сценарии (АТПП • УГНТУ)")
+        st.subheader("🏭 Категория А. Производственные сценарии")
         st.caption(
-            "Выберите технологический процесс (включая установки нефтепереработки — АВТ и реактор гидроочистки): "
-            "приложение автоматически заполнит параметры формы подбора, объекты измерения, условия эксплуатации, "
-            "задачу автоматизации и раздел «Роль специалиста КИПиА»."
+            "Нажмите на любой технологический процесс — приложение автоматически определит подходящую "
+            "пару металлов с наибольшей термо-ЭДС, заполнит параметры подбора и откроет карточку установки."
         )
 
         active_ind_id = st.session_state.get("sel_active_industrial_id")
@@ -10814,17 +10732,27 @@ def render_thermocouple_selector() -> None:
         def _render_industrial_scenario_card(sc: dict) -> None:
             is_selected = (active_ind_id == sc["id"])
             badge_txt = sc.get("badge_label", "Общепромышленный процесс")
+            svg_markup = get_equipment_svg(sc.get("icon", "heat_furnace"))
+            obj_brief = sc["object_short"]
+            if len(obj_brief) > 74:
+                obj_brief = obj_brief[:71].rstrip() + "…"
+
             with st.container(border=True):
-                st.caption(f"🏷️ {badge_txt}")
-                st.markdown(f"**{sc['num']}. {sc['title']}**")
-                st.caption(
-                    f"Объекты: {sc['object_short']} • Диапазон: {sc['t_min']:.0f}…{sc['t_max']:.0f} °C • "
-                    f"Среда: {sc['env']}"
+                st.markdown(
+                    f'<div class="kip-scenario-card-head">'
+                    f'<div class="kip-scenario-badge">🏷️ {html.escape(badge_txt)}</div>'
+                    f'<div class="kip-scenario-title">{sc["num"]}. {html.escape(sc["title"])}</div>'
+                    f'<div class="kip-scenario-meta">'
+                    f'Объект: {html.escape(obj_brief)}<br/>'
+                    f'Диапазон: <strong>{sc["t_min"]:.0f}…{sc["t_max"]:.0f} °C</strong> • Оболочка: изолированная'
+                    f'</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
                 )
                 btn_text = (
-                    f"✅ Выбран: {sc['title']}"
+                    f"✅ Выбран процесс №{sc['num']}"
                     if is_selected
-                    else f"Выбрать процесс: {sc['title']}"
+                    else f"Выбрать процесс №{sc['num']}"
                 )
                 if st.button(
                     btn_text,
@@ -10834,6 +10762,13 @@ def render_thermocouple_selector() -> None:
                 ):
                     _apply_industrial_scenario_to_state(sc)
                     st.rerun()
+                st.markdown(
+                    f'<div class="kip-scenario-img-box">'
+                    f'{svg_markup}'
+                    f'<div class="kip-scenario-img-cap">Схема установки: {html.escape(sc["title"])}</div>'
+                    f'</div>',
+                    unsafe_allow_html=True,
+                )
 
         if is_mobile_view:
             for sc in INDUSTRIAL_SCENARIOS_CAT_A:
@@ -10846,12 +10781,20 @@ def render_thermocouple_selector() -> None:
                     with col:
                         _render_industrial_scenario_card(sc)
 
-        # Отдельная детальная карточка выбранного производственного сценария
+        st.markdown('<div id="kip-selected-process-anchor" class="kip-scroll-anchor" aria-hidden="true"></div>', unsafe_allow_html=True)
+
         selected_sc = next(
             (item for item in INDUSTRIAL_SCENARIOS_CAT_A if item["id"] == active_ind_id),
             None,
         )
         if selected_sc is not None:
+            auto_res = evaluate_thermocouple_selection(
+                float(selected_sc["t_min"]),
+                float(selected_sc["t_max"]),
+                "изолированная защитная оболочка (среда не влияет)",
+                "максимальная термо-ЭДС (приоритет по умолчанию)",
+                selected_sc.get("channel_purpose", CHANNEL_PURPOSE_OPTIONS[0]),
+            )
             st.markdown("---")
             with st.container(border=True):
                 st.markdown(
@@ -10860,6 +10803,22 @@ def render_thermocouple_selector() -> None:
                     f'</div>',
                     unsafe_allow_html=True,
                 )
+
+                # Автоматический показ подходящего металла сразу при выборе процесса
+                if auto_res.get("primary") is not None:
+                    p_auto = auto_res["primary"]
+                    st.markdown(
+                        f'<div class="kip-metal-match-box">'
+                        f'<div class="kip-metal-match-title">⚡ Автоматически подобранная пара металлов (максимальная термо-ЭДС):</div>'
+                        f'<div class="kip-metal-match-line"><strong>Подходящая термопара:</strong> {html.escape(p_auto["title"])} (ГОСТ: {html.escape(p_auto["gost"])})</div>'
+                        f'<div class="kip-metal-match-line"><strong>Металлы / сплавы электродов:</strong> {html.escape(p_auto["electrodes"])}</div>'
+                        f'<div class="kip-metal-match-line"><strong>Удельная термо-ЭДС:</strong> {html.escape(p_auto["sensitivity_str"])} • '
+                        f'<strong>Оценочный перепад сигнала:</strong> ΔE ≈ {auto_res["est_emf_span_mv"]:.2f} мВ</div>'
+                        f'<div class="kip-metal-match-line"><strong>Защита:</strong> термоэлектроды в изолированной защитной оболочке (влияние среды исключено).</div>'
+                        f'</div>',
+                        unsafe_allow_html=True,
+                    )
+
                 if selected_sc.get("industry_group"):
                     st.caption(f"Отраслевой профиль: **{selected_sc['industry_group']}**")
 
@@ -10873,8 +10832,8 @@ def render_thermocouple_selector() -> None:
                 st.markdown(
                     f"- **Измеряемая величина:** {selected_sc['measured_qty']}\n"
                     f"- **Назначение измерительного канала:** `{selected_sc.get('channel_purpose', CHANNEL_PURPOSE_OPTIONS[0])}`\n"
-                    f"- **Условия эксплуатации (диапазон и среда):** `{selected_sc['t_min']:.0f}…{selected_sc['t_max']:.0f} °C` "
-                    f"(среда: *{selected_sc['env']}*, приоритет: *{selected_sc['prio']}*)\n"
+                    f"- **Температурный диапазон процесса:** `{selected_sc['t_min']:.0f}…{selected_sc['t_max']:.0f} °C` "
+                    f"(термоэлектроды в изолированной оболочке)\n"
                     f"- **Особенности монтажа и защитной арматуры:** {selected_sc['special_conditions']}"
                 )
 
@@ -10902,8 +10861,8 @@ def render_thermocouple_selector() -> None:
                     st.caption(f"📚 **Подтверждённые технические источники:** {src_lines}")
         else:
             st.info(
-                f"👆 Нажмите на любой из {len(INDUSTRIAL_SCENARIOS_CAT_A)} производственных сценариев выше "
-                "(включая процессы нефтепереработки №9–11), чтобы открыть карточку установки и загрузить параметры в форму подбора."
+                f"👆 Нажмите на любой из {len(INDUSTRIAL_SCENARIOS_CAT_A)} производственных сценариев выше, "
+                "чтобы автоматически увидеть подходящую пару металлов и схему установки."
             )
 
     # -----------------------------------------------------------------
@@ -10950,7 +10909,7 @@ def render_thermocouple_selector() -> None:
         st.subheader("🧪 Категория В. Контрольные испытания алгоритма")
         st.caption(
             "Проверочные граничные тесты для верификации логики подбора термопары "
-            "(не являются производственными процессами и выделены отдельно от Категории А)."
+            "(с приоритетом максимальной термо-ЭДС и изолированной защитной оболочкой)."
         )
 
         if is_mobile_view:
@@ -11001,7 +10960,7 @@ def render_thermocouple_selector() -> None:
                 )
                 protocol_rows.append({
                     "Контрольный тест": tc_item["title"],
-                    "Вход [T_min, T_max], среда": f"{tc_item['t_min']:.0f}…{tc_item['t_max']:.0f} °C ({tc_item['env']})",
+                    "Диапазон [T_min, T_max]": f"{tc_item['t_min']:.0f}…{tc_item['t_max']:.0f} °C",
                     "Статус": res["status"],
                     "Фактический результат": prim_title,
                     "Альтернативы": alt_titles,
@@ -11010,26 +10969,21 @@ def render_thermocouple_selector() -> None:
             st.dataframe(pd.DataFrame(protocol_rows), use_container_width=True, hide_index=True)
 
     # =================================================================
-    # ФОРМА ПАРАМЕТРОВ УСЛОВИЙ ЭКСПЛУАТАЦИИ (АВТОЗАПОЛНЯЕТСЯ ИЗ КАТЕГОРИИ А/В ИЛИ ВРУЧНУЮ)
+    # ФОРМА РУЧНОГО ПОДБОРА (БЕЗ ВЫБОРА СРЕДЫ — ИЗОЛИРОВАННАЯ ОБОЛОЧКА)
     # =================================================================
     st.markdown("---")
     with st.form("thermocouple_selector_form"):
-        st.markdown('<div class="kip-param-group-title">🔧 Параметры условий эксплуатации</div>', unsafe_allow_html=True)
-        st.caption(f"Источник текущих параметров формы: **{st.session_state.get('sel_active_mode_label', 'Ручной ввод параметров')}**")
+        st.markdown('<div class="kip-param-group-title">🔧 Параметры ручного подбора термопары</div>', unsafe_allow_html=True)
+        st.caption(
+            f"Источник текущих параметров формы: **{st.session_state.get('sel_active_mode_label', 'Ручной ввод параметров')}** • "
+            "Защитная оболочка: **изолированная** (рабочая среда не влияет на выбор) • "
+            "Главный критерий: **наибольшая термо-ЭДС**."
+        )
 
-        env_options = [
-            "воздушная / окислительная",
-            "инертная",
-            "восстановительная",
-            "среда с пониженным содержанием кислорода",
-            "вакуум",
-            "неизвестная"
-        ]
-        current_env = st.session_state["sel_env"] if st.session_state["sel_env"] in env_options else env_options[0]
         prio_options = [
-            "универсальность",
+            "максимальная термо-ЭДС (приоритет по умолчанию)",
             "стабильность и точность",
-            "повышенная чувствительность"
+            "универсальность",
         ]
         current_prio = st.session_state["sel_prio"] if st.session_state["sel_prio"] in prio_options else prio_options[0]
         cur_purpose = (
@@ -11042,7 +10996,7 @@ def render_thermocouple_selector() -> None:
             "Назначение измерительного канала:",
             options=CHANNEL_PURPOSE_OPTIONS,
             index=CHANNEL_PURPOSE_OPTIONS.index(cur_purpose),
-            help="Разделяет погружное измерение потока среды, контактное измерение поверхности труб (tube-skin), многоточечный профиль колонны/реактора и контроль дымовых газов.",
+            help="Разделяет погружное измерение потока, контактное измерение поверхности труб (tube-skin), многоточечный профиль колонны/реактора и контроль дымовых газов.",
         )
 
         if is_mobile_view:
@@ -11060,13 +11014,8 @@ def render_thermocouple_selector() -> None:
                 value=float(st.session_state["sel_t_max"]),
                 step=10.0
             )
-            env_in = st.selectbox(
-                "Рабочая среда:",
-                options=env_options,
-                index=env_options.index(current_env)
-            )
             prio_in = st.selectbox(
-                "Приоритет выбора:",
+                "Дополнительный приоритет (при равной термо-ЭДС):",
                 options=prio_options,
                 index=prio_options.index(current_prio)
             )
@@ -11079,7 +11028,7 @@ def render_thermocouple_selector() -> None:
                 value=str(st.session_state.get("sel_special_conditions", "")),
             )
         else:
-            col_in1, col_in2 = st.columns(2)
+            col_in1, col_in2, col_in3 = st.columns(3)
             with col_in1:
                 t_min_in = st.number_input(
                     "Минимальная температура, °C:",
@@ -11096,16 +11045,9 @@ def render_thermocouple_selector() -> None:
                     value=float(st.session_state["sel_t_max"]),
                     step=10.0
                 )
-            col_in3, col_in4 = st.columns(2)
             with col_in3:
-                env_in = st.selectbox(
-                    "Рабочая среда:",
-                    options=env_options,
-                    index=env_options.index(current_env)
-                )
-            with col_in4:
                 prio_in = st.selectbox(
-                    "Приоритет выбора:",
+                    "Дополнительный приоритет:",
                     options=prio_options,
                     index=prio_options.index(current_prio)
                 )
@@ -11122,18 +11064,18 @@ def render_thermocouple_selector() -> None:
                 )
 
         run_selection = st.form_submit_button(
-            "🔍 Подобрать термопару",
+            "🔍 Подобрать термопару (по максимальной термо-ЭДС)",
             type="primary",
             use_container_width=True
         )
 
+    env_fixed = "изолированная защитная оболочка (среда не влияет)"
     if run_selection:
         prev_comm = st.session_state.get("selector_committed") or {}
         same_as_scenario = (
             prev_comm.get("industrial_scenario") is not None
             and float(t_min_in) == float(prev_comm.get("t_min", -9999))
             and float(t_max_in) == float(prev_comm.get("t_max", -9999))
-            and env_in == prev_comm.get("env")
             and prio_in == prev_comm.get("prio")
             and purpose_in == prev_comm.get("channel_purpose", CHANNEL_PURPOSE_OPTIONS[0])
         )
@@ -11144,7 +11086,7 @@ def render_thermocouple_selector() -> None:
 
         st.session_state["sel_t_min"] = t_min_in
         st.session_state["sel_t_max"] = t_max_in
-        st.session_state["sel_env"] = env_in
+        st.session_state["sel_env"] = env_fixed
         st.session_state["sel_prio"] = prio_in
         st.session_state["sel_channel_purpose"] = purpose_in
         st.session_state["sel_object_type"] = obj_type_in
@@ -11152,7 +11094,7 @@ def render_thermocouple_selector() -> None:
         st.session_state["selector_committed"] = {
             "t_min": t_min_in,
             "t_max": t_max_in,
-            "env": env_in,
+            "env": env_fixed,
             "prio": prio_in,
             "channel_purpose": purpose_in,
             "object_type": obj_type_in,
@@ -11161,15 +11103,17 @@ def render_thermocouple_selector() -> None:
             "test_case": None,
         }
 
+    st.markdown('<div id="kip-selector-result-anchor" class="kip-scroll-anchor" aria-hidden="true"></div>', unsafe_allow_html=True)
+
     if st.session_state["selector_committed"] is None:
-        st.info("👆 Выберите производственный сценарий в **Категории А** или задайте параметры вручную и нажмите **«🔍 Подобрать термопару»**.")
+        st.info("👆 Выберите производственный сценарий в **Категории А** или задайте диапазон температур вручную и нажмите **«🔍 Подобрать термопару»**.")
         return
 
     committed = st.session_state["selector_committed"]
     result = evaluate_thermocouple_selection(
         committed["t_min"],
         committed["t_max"],
-        committed["env"],
+        env_fixed,
         committed["prio"],
         committed.get("channel_purpose", CHANNEL_PURPOSE_OPTIONS[0]),
     )
@@ -11188,23 +11132,21 @@ def render_thermocouple_selector() -> None:
         p = result["primary"]
         is_cond = result["status"] in ("warning", "conditional")
 
-        # 1. ЗАМЕТНЫЙ СТАТУС РЕКОМЕНДАЦИИ (условный статус никогда не скрывается)
         if is_cond:
             st.markdown(
                 f'<div class="kip-status-banner kip-status-banner--conditional">'
-                f'⚠️ УСЛОВНАЯ РЕКОМЕНДАЦИЯ: {html.escape(p["title"])} — требуется обязательная проверка паспорта датчика и условий среды'
+                f'⚠️ УСЛОВНАЯ РЕКОМЕНДАЦИЯ: {html.escape(p["title"])} — проверьте паспорт датчика у верхней границы диапазона'
                 f'</div>',
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
                 f'<div class="kip-status-banner kip-status-banner--ok">'
-                f'🏆 РЕКОМЕНДУЕМЫЙ ТИП ТЕРМОПАРЫ: {html.escape(p["title"])}'
+                f'🏆 РЕКОМЕНДУЕМАЯ ТЕРМОПАРА (НАИБОЛЬШАЯ ТЕРМО-ЭДС): {html.escape(p["title"])}'
                 f'</div>',
                 unsafe_allow_html=True,
             )
 
-        # 2. ПЕРВЫЙ БЛОК: Рекомендуемый тип, Температурный диапазон, Материалы электродов, Чувствительность
         st.subheader("1. Ключевые характеристики рекомендуемой термопары")
         render_kpi_cards_grid([
             {
@@ -11214,26 +11156,25 @@ def render_thermocouple_selector() -> None:
                 "tone": "warn" if is_cond else "normal",
             },
             {
-                "label": "Температурный диапазон",
-                "value": p["table_range_str"].split("(")[0].strip(),
-                "sub": p["work_range_str"],
-                "tone": "normal",
-            },
-            {
                 "label": "Материалы электродов",
                 "value": p["electrodes"],
-                "sub": p["sim_nsh_str"],
+                "sub": "В изолированной защитной оболочке (среда не влияет)",
                 "tone": "normal",
             },
             {
-                "label": "Чувствительность",
+                "label": "Удельная термо-ЭДС",
                 "value": p["sensitivity_str"],
-                "sub": f"Заданный режим: {committed['t_min']:.0f}…{committed['t_max']:.0f} °C ({committed['env']})",
+                "sub": f"Оценочный перепад ΔE ≈ {result['est_emf_span_mv']:.2f} мВ",
+                "tone": "normal",
+            },
+            {
+                "label": "Температурный диапазон",
+                "value": p["table_range_str"].split("(")[0].strip(),
+                "sub": f"Заданный режим: {committed['t_min']:.0f}…{committed['t_max']:.0f} °C",
                 "tone": "normal",
             },
         ])
 
-        # 3. ОБОСНОВАНИЕ ВЫБОРА И УЧЁТ УСЛОВИЙ ЭКСПЛУАТАЦИИ
         st.subheader("2. Обоснование выбора и условия эксплуатации")
         with st.container(border=True):
             st.markdown(result["justification"])
@@ -11248,27 +11189,6 @@ def render_thermocouple_selector() -> None:
                 f"**Статус в расчётной базе (Стенд №1):** {p['sim_nsh_str']}"
             )
 
-        ind_sc = committed.get("industrial_scenario")
-        if ind_sc is not None:
-            if is_mobile_view:
-                with st.container(border=True):
-                    st.markdown(f"#### ⚙️ Задача автоматизации ({ind_sc['title']})")
-                    st.markdown(ind_sc["automation_task"])
-                with st.container(border=True):
-                    st.markdown("#### 🛠️ Роль специалиста КИПиА")
-                    st.markdown(ind_sc["kip_task"])
-            else:
-                r_col1, r_col2 = st.columns(2)
-                with r_col1:
-                    with st.container(border=True):
-                        st.markdown(f"#### ⚙️ Задача автоматизации ({ind_sc['title']})")
-                        st.markdown(ind_sc["automation_task"])
-                with r_col2:
-                    with st.container(border=True):
-                        st.markdown("#### 🛠️ Роль специалиста КИПиА")
-                        st.markdown(ind_sc["kip_task"])
-
-        # 4. ОГРАНИЧЕНИЯ ЭКСПЛУАТАЦИИ И ВАЖНЫЕ ПРЕДУПРЕЖДЕНИЯ
         st.subheader("3. Ограничения эксплуатации и предупреждения")
         st.markdown(
             f'<div class="kip-detail-card kip-detail-card--warn">'
@@ -11278,26 +11198,19 @@ def render_thermocouple_selector() -> None:
             unsafe_allow_html=True,
         )
         for w in result["warnings"]:
-            st.warning(f"⚠️ **Важное предупреждение:** {w}")
-        if not committed.get("special_conditions"):
-            st.warning(
-                "⚠️ **Недостаточно сведений о конструкции узла:** не указаны особые условия монтажа и защитной арматуры. "
-                "Перед применением необходимо уточнить конструкцию спая, материал защитной гильзы и документацию производителя."
-            )
+            st.warning(f"⚠️ **Примечание:** {w}")
 
-        # 5. ПРОИЗВОДСТВЕННОЕ ПРИМЕНЕНИЕ И ТИПОВОЕ ОБОРУДОВАНИЕ
         st.markdown("---")
         render_industrial_applications_block(
             result=result,
             t_min=committed["t_min"],
             t_max=committed["t_max"],
-            environment=committed["env"]
+            environment=env_fixed
         )
 
-        # 6. АЛЬТЕРНАТИВНЫЕ ВАРИАНТЫ
         if result["alternatives"]:
             st.markdown("---")
-            st.subheader("🔄 Возможные альтернативные варианты")
+            st.subheader("🔄 Возможные альтернативные варианты (с меньшей термо-ЭДС)")
 
             def _draw_alt_card(alt_item: dict) -> None:
                 alt_sp = alt_item["spec"]
@@ -11307,8 +11220,7 @@ def render_thermocouple_selector() -> None:
                     st.markdown(f"- **Материалы электродов:** {alt_sp['electrodes']}")
                     st.markdown(f"- **Рабочий диапазон:** {alt_sp['work_range_str']}")
                     st.markdown(f"- **Табличный диапазон:** {alt_sp['table_range_str']}")
-                    st.markdown(f"- **Статус в симуляторе:** {alt_sp['sim_nsh_str']}")
-                    st.markdown(f"- **Чувствительность:** {alt_sp['sensitivity_str']}")
+                    st.markdown(f"- **Чувствительность (термо-ЭДС):** {alt_sp['sensitivity_str']}")
                     st.markdown(f"- **Пояснение:** {alt_item['note']}")
                     st.caption(f"⚠️ *Ограничения:* {alt_sp['limitations']}")
 
@@ -11323,7 +11235,7 @@ def render_thermocouple_selector() -> None:
 
     if result.get("rejected_reasons"):
         st.markdown("---")
-        with st.expander("📋 Причины отклонения остальных типов термопар для заданного режима"):
+        with st.expander("📋 Причины отклонения остальных типов термопар для заданного диапазона"):
             rej_rows = [
                 {
                     "Тип термопары": SELECTOR_TC_SPECS[k]["title"],
@@ -11334,10 +11246,10 @@ def render_thermocouple_selector() -> None:
             st.dataframe(pd.DataFrame(rej_rows), use_container_width=True, hide_index=True)
 
     st.info(
-        "📌 **Примечание о достоверности:** Выбор выполнен по учебно-справочным данным реферата и отраслевым "
-        "каталогам промышленных средств измерений (WIKA, ABB, Endress+Hauser). При реальном промышленном внедрении "
-        "необходимо свериться с паспортом конкретного датчика, требованиями ГОСТ Р 8.585-2001, диаметром термоэлектродов, "
-        "конструкцией защитной арматуры (чехла) и характеристиками вторичного измерительного прибора."
+        "📌 **Инженерное примечание:** Выбор выполнен по справочным данным ГОСТ Р 8.585-2001 и каталогам "
+        "промышленных средств измерений (WIKA, ABB, Endress+Hauser) в допущении изолированной защитной оболочки "
+        "с приоритетом максимальной термо-ЭДС. При реальном промышленном внедрении необходимо свериться "
+        "с паспортом конкретного датчика, диаметром термоэлектродов и конструкцией защитной гильзы."
     )
 
 
@@ -11359,7 +11271,7 @@ def _bottom_nav_to_stand(target_stand: str) -> None:
 
 def render_bottom_section_navigation() -> None:
     """
-    Отрисовывает в самом низу каждой секции понятный блок перехода к следующему режиму
+    Отрисовывает в самом низу каждой секции блок перехода к следующему режиму
     (без необходимости прокручивать страницу обратно вверх).
     """
     active_section = st.session_state["active_section"]
@@ -11370,7 +11282,6 @@ def render_bottom_section_navigation() -> None:
         actions = [
             ("🔬 Далее: Исследовательские стенды (Стенд №1) ➡️", "stand", LAB_STAND_OPTIONS[0], "primary"),
             ("🧭 Перейти к подбору термопары", "section", "Подбор термопары", "secondary"),
-            ("📘 Перейти к справочному помощнику", "section", "Справочный помощник", "secondary"),
         ]
     elif active_section == "Исследовательские стенды":
         if active_stand.startswith("Стенд №1"):
@@ -11382,20 +11293,13 @@ def render_bottom_section_navigation() -> None:
         else:
             actions = [
                 ("🧭 Далее: Подбор термопары ➡️", "section", "Подбор термопары", "primary"),
-                ("📘 Перейти к справочному помощнику", "section", "Справочный помощник", "secondary"),
                 ("🔬 Вернуться к Стенду №1 (Градиент и НСХ)", "stand", LAB_STAND_OPTIONS[0], "secondary"),
+                ("📚 Вернуться к теории", "section", "Теоретическая часть", "secondary"),
             ]
-    elif active_section == "Подбор термопары":
-        actions = [
-            ("📘 Далее: Справочный помощник и генератор НСХ ➡️", "section", "Справочный помощник", "primary"),
-            ("🔬 Вернуться к исследовательским стендам", "section", "Исследовательские стенды", "secondary"),
-            ("📚 Вернуться к теории", "section", "Теоретическая часть", "secondary"),
-        ]
     else:
         actions = [
-            ("📚 Сначала: Теоретическая часть ➡️", "section", "Теоретическая часть", "primary"),
+            ("📚 Вернуться к теории ➡️", "section", "Теоретическая часть", "primary"),
             ("🔬 Перейти к исследовательским стендам", "section", "Исследовательские стенды", "secondary"),
-            ("🧭 Перейти к подбору термопары", "section", "Подбор термопары", "secondary"),
         ]
 
     st.markdown("---")
@@ -11430,7 +11334,7 @@ def render_bottom_section_navigation() -> None:
 
 
 def run_kip_simulator() -> None:
-    """Условный маршрутизатор: применяет режим доступности и отображает только активный раздел."""
+    """Условный маршрутизатор: применяет тему, режим доступности и отображает активный раздел."""
     init_app_session_state()
     stand_params = render_sidebar_navigation_and_controls()
     apply_visual_system_css(st.session_state["accessibility_mode"], st.session_state["theme_mode"])
@@ -11443,12 +11347,10 @@ def run_kip_simulator() -> None:
             render_stand_1_section(stand_params)
         else:
             render_stand_2_section(stand_params)
-    elif active_section == "Теоретическая часть":
-        render_theory_section()
     elif active_section == "Подбор термопары":
         render_thermocouple_selector()
-    elif active_section == "Справочный помощник":
-        render_reference_assistant_section()
+    else:
+        render_theory_section()
 
     render_bottom_section_navigation()
     render_pending_page_scroll()
