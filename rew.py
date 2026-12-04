@@ -2589,8 +2589,9 @@ def render_3d_stand2_pair(
     theme_mode: str = "Светлая (дневная)"
 ) -> str:
     """
-    3D-модель для Стенда №2 с раздельной проверкой THREE / THREE.OrbitControls
-    и перехватом ошибок WebGLRenderer (автоматический переход на 2D SVG).
+    3D-модель для Стенда №2: два разнородных металла (ветви А и B) соединены в горячем спае,
+    а их свободные концы подключены к клеммам вольтметра с аналоговой шкалой и стрелкой.
+    При недоступности Three.js / OrbitControls / WebGL автоматически переключается на 2D SVG.
     """
     is_light = (theme_mode == "Светлая (дневная)")
     border_col = ("#b91c1c" if is_light else "#ff2a2a") if fault_state != "Норма" else ("#15803d" if is_light else "#80ed99")
@@ -2634,6 +2635,12 @@ def render_3d_stand2_pair(
                 display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
                 pointer-events: none; z-index: 10;
             }}
+            #legend {{
+                max-width: 100%; color: {hud_fg_css};
+                background: {hint_bg_css}; padding: 5px 9px; border: {hud_border_css};
+                border-radius: 6px; font-size: 11px; line-height: 1.35;
+                overflow-wrap: break-word; word-break: break-word;
+            }}
             #hint {{
                 max-width: 100%; color: {hint_fg_css};
                 background: {hint_bg_css}; padding: 5px 9px; border: {hud_border_css};
@@ -2649,33 +2656,38 @@ def render_3d_stand2_pair(
             #hud b {{ color: {hud_bold_css}; }}
             @media (max-width: 480px) {{
                 #hud {{ top: 8px; left: 8px; max-width: calc(100vw - 16px); padding: 7px 9px; font-size: 11px; line-height: 1.35; }}
-                #bottom-overlay {{ bottom: 6px; left: 8px; right: 8px; }}
-                #hint {{ padding: 4px 8px; font-size: 10.5px; }}
+                #bottom-overlay {{ bottom: 6px; left: 8px; right: 8px; gap: 4px; }}
+                #legend, #hint {{ padding: 4px 8px; font-size: 10.5px; }}
             }}
         </style>
         {three_scripts}
     </head>
     <body>
         <div id="hud">
-            <div>Ветвь А: <b>{metal1_name}</b> | Ветвь B: <b>{metal2_name}</b></div>
-            <div>S_пары (при ~20 °C): <b>{s_pair:+.1f} мкВ/°C</b> | ΔT: <b>{delta_t:+.0f} °C</b></div>
-            <div>ЭДС холостого хода E_ген: <b>{e_gen_mv:+.3f} мВ</b></div>
-            <div>Показание вольтметра U_приб: <b>{u_meter_str}</b></div>
+            <div>Вольтметр U_приб: <b>{u_meter_str}</b> | E_ген: <b>{e_gen_mv:+.3f} мВ</b></div>
+            <div>Металл А: <b>{metal1_name}</b> | Металл В: <b>{metal2_name}</b></div>
+            <div>S_пары (~20 °C): <b>{s_pair:+.1f} мкВ/°C</b> | ΔT: <b>{delta_t:+.0f} °C</b></div>
             <div>Состояние контура: <b>{fault_state}</b></div>
         </div>
         <div id="bottom-overlay">
+            <div id="legend">
+                🎛️ Вверху: Вольтметр &nbsp;|&nbsp; <span style="color:{col1_css};font-weight:bold;">■ Металл А</span> &nbsp;|&nbsp; <span style="color:{col2_css};font-weight:bold;">■ Металл В</span> &nbsp;|&nbsp; 🔴 Спай
+            </div>
             <div id="hint">🖱️ ЛКМ: вращать 3D | Колесо: масштаб | ПКМ: панорама</div>
         </div>
 
         <div id="fallback2d">
             <svg width="320" height="360" viewBox="0 0 320 360">
-                <rect x="95" y="45" width="130" height="70" rx="8" fill="#1f2937" stroke="#9aa5b1" stroke-width="2"/>
-                <text x="160" y="75" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="middle">Милливольтметр</text>
-                <text x="160" y="98" fill="#80ed99" font-size="11" text-anchor="middle">{u_meter_str}</text>
-                <line x1="115" y1="115" x2="155" y2="290" stroke="{col1_css}" stroke-width="7" stroke-linecap="round"/>
-                <line x1="205" y1="115" x2="165" y2="290" stroke="{col2_css}" stroke-width="7" stroke-linecap="round"/>
+                <rect x="85" y="38" width="150" height="82" rx="8" fill="#1f2937" stroke="#9aa5b1" stroke-width="2"/>
+                <text x="160" y="62" fill="#ffffff" font-size="12" font-weight="bold" text-anchor="middle">ВОЛЬТМЕТР (V)</text>
+                <text x="160" y="84" fill="#80ed99" font-size="11" font-weight="bold" text-anchor="middle">{u_meter_str}</text>
+                <text x="160" y="106" fill="#cbd5e1" font-size="10" text-anchor="middle">Клеммы (+) и (−)</text>
+                <line x1="115" y1="120" x2="155" y2="290" stroke="{col1_css}" stroke-width="8" stroke-linecap="round"/>
+                <line x1="205" y1="120" x2="165" y2="290" stroke="{col2_css}" stroke-width="8" stroke-linecap="round"/>
+                <text x="58" y="205" fill="{col1_css}" font-size="11" font-weight="bold" text-anchor="middle">Металл А</text>
+                <text x="262" y="205" fill="{col2_css}" font-size="11" font-weight="bold" text-anchor="middle">Металл В</text>
                 {"<rect x='115' y='180' width='35' height='22' fill='" + svg_mask_bg + "'/><text x='65' y='195' fill='#dc2626' font-size='11' font-weight='bold'>Обрыв I=0</text>" if is_open else ""}
-                {"<line x1='130' y1='200' x2='190' y2='200' stroke='#dc2626' stroke-width='6'/><text x='225' y='204' fill='#dc2626' font-size='11' font-weight='bold'>Перемычка КЗ</text>" if is_short else ""}
+                {"<line x1='130' y1='200' x2='190' y2='200' stroke='#dc2626' stroke-width='6'/><text x='232' y='204' fill='#dc2626' font-size='11' font-weight='bold'>КЗ</text>" if is_short else ""}
                 <circle cx="160" cy="295" r="18" fill="#ff5400" stroke="{svg_stroke_css}" stroke-width="1.5"/>
             </svg>
         </div>
@@ -2698,7 +2710,7 @@ def render_3d_stand2_pair(
                     scene.background = new THREE.Color({scene_bg_three});
 
                     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-                    camera.position.set(0.0, 0.5, 7.2);
+                    camera.position.set(0.0, 0.4, 7.6);
 
                     const renderer = new THREE.WebGLRenderer({{ antialias: true }});
                     if (!renderer || !renderer.domElement) {{
@@ -2732,87 +2744,109 @@ def render_3d_stand2_pair(
                     controls.enableDamping = !prefersReducedMotion;
                     controls.dampingFactor = 0.06;
 
-                    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
-                    const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+                    scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+                    const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
                     dirLight.position.set(4, 7, 6);
                     scene.add(dirLight);
+                    const rimLight = new THREE.DirectionalLight(0xffffff, 0.45);
+                    rimLight.position.set(-4, -3, -5);
+                    scene.add(rimLight);
 
                     const group = new THREE.Group();
 
-                    const meterBodyMat = new THREE.MeshStandardMaterial({{ color: 0x1f2937, metalness: 0.5, roughness: 0.4 }});
-                    const meterBody = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 0.7), meterBodyMat);
-                    meterBody.position.set(0, 1.75, 0);
+                    // Корпус вольтметра с рамкой, шкалой, делениями и стрелкой
+                    const meterBodyMat = new THREE.MeshStandardMaterial({{ color: 0x1e293b, metalness: 0.45, roughness: 0.35 }});
+                    const meterBody = new THREE.Mesh(new THREE.BoxGeometry(2.65, 1.55, 0.78), meterBodyMat);
+                    meterBody.position.set(0, 1.85, 0);
                     group.add(meterBody);
 
-                    const dialMat = new THREE.MeshStandardMaterial({{ color: 0x0f172a, roughness: 0.2 }});
-                    const dialFace = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 32), dialMat);
-                    dialFace.rotation.x = Math.PI / 2;
-                    dialFace.position.set(0, 1.72, 0.35);
+                    const bezelMat = new THREE.MeshStandardMaterial({{ color: 0x475569, metalness: 0.7, roughness: 0.25 }});
+                    const bezel = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.15, 0.08), bezelMat);
+                    bezel.position.set(0, 1.92, 0.40);
+                    group.add(bezel);
+
+                    const dialMat = new THREE.MeshStandardMaterial({{ color: 0xf8fafc, roughness: 0.3 }});
+                    const dialFace = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.95, 0.04), dialMat);
+                    dialFace.position.set(0, 1.92, 0.44);
                     group.add(dialFace);
 
+                    const tickMat = new THREE.MeshBasicMaterial({{ color: 0x0f172a }});
+                    for (let tIdx = -4; tIdx <= 4; tIdx++) {{
+                        const tick = new THREE.Mesh(new THREE.BoxGeometry(0.025, tIdx === 0 ? 0.16 : 0.11, 0.02), tickMat);
+                        tick.position.set(tIdx * 0.21, 2.15 - Math.abs(tIdx) * 0.025, 0.465);
+                        tick.rotation.z = -tIdx * 0.14;
+                        group.add(tick);
+                    }}
+
                     const needlePivot = new THREE.Group();
-                    needlePivot.position.set(0, 1.50, 0.42);
-                    const needleMat = new THREE.MeshBasicMaterial({{ color: 0xff4d4d }});
-                    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.04), needleMat);
-                    needle.position.set(0, 0.22, 0);
+                    needlePivot.position.set(0, 1.52, 0.475);
+                    const needleMat = new THREE.MeshBasicMaterial({{ color: 0xdc2626 }});
+                    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.62, 0.03), needleMat);
+                    needle.position.set(0, 0.28, 0);
                     needlePivot.add(needle);
+                    const capMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 20), tickMat);
+                    capMesh.rotation.x = Math.PI / 2;
+                    needlePivot.add(capMesh);
                     needlePivot.rotation.z = -{needle_angle};
                     group.add(needlePivot);
 
-                    const coldMat = new THREE.MeshStandardMaterial({{
-                        color: 0x00b4d8, emissive: 0x0077b6, emissiveIntensity: 0.5
-                    }});
-                    const termL = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), coldMat);
-                    termL.position.set(-0.85, 0.95, 0);
+                    // Входные клеммы вольтметра (+) и (-) для двух металлов
+                    const termMatL = new THREE.MeshStandardMaterial({{ color: 0xdc2626, metalness: 0.65, roughness: 0.3 }});
+                    const termMatR = new THREE.MeshStandardMaterial({{ color: 0x0284c7, metalness: 0.65, roughness: 0.3 }});
+                    const termGeom = new THREE.CylinderGeometry(0.14, 0.14, 0.34, 24);
+                    const termL = new THREE.Mesh(termGeom, termMatL);
+                    termL.position.set(-0.92, 1.05, 0.15);
                     group.add(termL);
 
-                    const termR = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 20), coldMat);
-                    termR.position.set(0.85, 0.95, 0);
+                    const termR = new THREE.Mesh(termGeom, termMatR);
+                    termR.position.set(0.92, 1.05, 0.15);
                     group.add(termR);
 
+                    // Два разнородных металла (ветвь А и ветвь В)
                     const mat1 = new THREE.MeshStandardMaterial({{
-                        color: {col1_hex}, metalness: 0.8, roughness: 0.22
+                        color: {col1_hex}, metalness: 0.82, roughness: 0.22
                     }});
                     const mat2 = new THREE.MeshStandardMaterial({{
-                        color: {col2_hex}, metalness: 0.8, roughness: 0.22
+                        color: {col2_hex}, metalness: 0.82, roughness: 0.22
                     }});
 
                     if (!{str(is_open).lower()}) {{
-                        const wire1 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.1, 24), mat1);
-                        wire1.position.set(-0.44, -0.45, 0);
-                        wire1.rotation.z = 0.28;
+                        const wire1 = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 3.15, 24), mat1);
+                        wire1.position.set(-0.48, -0.45, 0.06);
+                        wire1.rotation.z = 0.27;
                         group.add(wire1);
                     }} else {{
-                        const wire1Top = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.2, 24), mat1);
-                        wire1Top.position.set(-0.68, 0.35, 0);
-                        wire1Top.rotation.z = 0.28;
+                        const wire1Top = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 1.22, 24), mat1);
+                        wire1Top.position.set(-0.74, 0.36, 0.06);
+                        wire1Top.rotation.z = 0.27;
                         group.add(wire1Top);
 
-                        const wire1Bot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.2, 24), mat1);
-                        wire1Bot.position.set(-0.22, -1.25, 0);
-                        wire1Bot.rotation.z = 0.28;
+                        const wire1Bot = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 1.22, 24), mat1);
+                        wire1Bot.position.set(-0.23, -1.26, 0.06);
+                        wire1Bot.rotation.z = 0.27;
                         group.add(wire1Bot);
                     }}
 
-                    const wire2 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.1, 24), mat2);
-                    wire2.position.set(0.44, -0.45, 0);
-                    wire2.rotation.z = -0.28;
+                    const wire2 = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, 3.15, 24), mat2);
+                    wire2.position.set(0.48, -0.45, 0.06);
+                    wire2.rotation.z = -0.27;
                     group.add(wire2);
 
+                    // Спай двух металлов
                     const hotMat = new THREE.MeshStandardMaterial({{
                         color: 0xff5400, emissive: 0xff2a00, emissiveIntensity: 0.95, roughness: 0.2
                     }});
-                    const hotJunction = new THREE.Mesh(new THREE.SphereGeometry(0.32, 32, 24), hotMat);
-                    hotJunction.position.set(0, -1.9, 0);
+                    const hotJunction = new THREE.Mesh(new THREE.SphereGeometry(0.33, 32, 24), hotMat);
+                    hotJunction.position.set(0, -1.92, 0.06);
                     group.add(hotJunction);
 
                     if ({str(is_short).lower()}) {{
                         const shortMat = new THREE.MeshStandardMaterial({{
-                            color: 0xff2a2a, emissive: 0xcc0000, emissiveIntensity: 0.8
+                            color: 0xff2a2a, emissive: 0xcc0000, emissiveIntensity: 0.8, metalness: 0.75
                         }});
-                        const shortBar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.15, 16), shortMat);
+                        const shortBar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.15, 16), shortMat);
                         shortBar.rotation.z = Math.PI / 2;
-                        shortBar.position.set(0, 0.1, 0);
+                        shortBar.position.set(0, 0.1, 0.06);
                         group.add(shortBar);
                     }}
 
@@ -2918,6 +2952,1393 @@ def render_3d_stand2_pair(
 
 
 # =====================================================================
+# 4.1. ИНТЕРАКТИВНЫЕ ФИЗИЧЕСКИЕ ВИЗУАЛИЗАЦИИ И МНЕМОСХЕМА КИПиА
+# =====================================================================
+def _get_widget_theme_tokens(theme_mode: str = "Светлая (дневная)") -> dict:
+    """Возвращает единые цветовые токены KIP Simulator для встроенных HTML5 Canvas/SVG виджетов."""
+    is_light = (theme_mode == "Светлая (дневная)")
+    if is_light:
+        return {
+            "is_light": True,
+            "bg": "#ffffff",
+            "card": "#f8fafc",
+            "nested": "#f1f5f9",
+            "border": "#94a3b8",
+            "border_soft": "#cbd5e1",
+            "text": "#0f172a",
+            "muted": "#334155",
+            "accent": "#0369a1",
+            "hot": "#c2410c",
+            "hot_soft": "#fff7ed",
+            "cold": "#0284c7",
+            "cold_soft": "#e0f2fe",
+            "ok": "#15803d",
+            "ok_soft": "#dcfce7",
+            "warn": "#b45309",
+            "warn_soft": "#fef3c7",
+            "err": "#b91c1c",
+            "err_soft": "#fee2e2",
+        }
+    return {
+        "is_light": False,
+        "bg": "#0e1117",
+        "card": "#161b24",
+        "nested": "#1f2633",
+        "border": "#70829a",
+        "border_soft": "#334155",
+        "text": "#eef2f6",
+        "muted": "#cbd5e1",
+        "accent": "#38bdf8",
+        "hot": "#fb923c",
+        "hot_soft": "#2d1a10",
+        "cold": "#38bdf8",
+        "cold_soft": "#0e2436",
+        "ok": "#4ade80",
+        "ok_soft": "#12261e",
+        "warn": "#fbbf24",
+        "warn_soft": "#292011",
+        "err": "#f87171",
+        "err_soft": "#2b1418",
+    }
+
+
+def build_stand1_mnemoscheme_html(
+    sensor_code: str,
+    electrodes: tuple[str, str],
+    t_hot: float,
+    t_cold: float,
+    e_gen_mv: float,
+    u_meter_mv: float | None,
+    u_meter_str: str,
+    fault_mode: str,
+    t_kz_val: float | None = None,
+    i_loop_ma: float = 0.0,
+    theme_mode: str = "Светлая (дневная)",
+) -> str:
+    """
+    Живая анимированная мнемосхема измерительного канала КИПиА для Стенда №1:
+    - Автоматически переключает рабочую камеру между КРИОСТАТОМ (снежинки/кристаллы),
+      УМЕРЕННОЙ ЗОНОЙ и ПЕЧЬЮ (тепловые потоки/искры);
+    - Показывает направление и скорость импульсов термотока (с инверсией при T_hot < T_cold);
+    - Полностью синхронизирована с моделью неисправностей (Обрыв I=0 и петля КЗ с током I_кз).
+    """
+    tk = _get_widget_theme_tokens(theme_mode)
+    dt = float(t_hot - t_cold)
+    is_open = "Обрыв" in fault_mode
+    is_short = "Паразитный" in fault_mode
+    safe_code = html.escape(sensor_code)
+    safe_el_a = html.escape(electrodes[0])
+    safe_el_b = html.escape(electrodes[1])
+    safe_u_str = html.escape(u_meter_str)
+
+    if is_open:
+        badge_bg, badge_fg, badge_bd = tk["err_soft"], tk["err"], tk["err"]
+        regime_label = "⛔ АВАРИЯ ЛИНИИ: ОБРЫВ КОНТУРА (I = 0 мкА)"
+        footer_note = "Цепь разомкнута: термо-ЭДС холостого хода сохраняется, но ток в линии отсутствует."
+    elif is_short:
+        badge_bg, badge_fg, badge_bd = tk["warn_soft"], tk["warn"], tk["warn"]
+        kz_t_str = f"{t_kz_val:.0f} °C" if t_kz_val is not None else "—"
+        regime_label = f"⚠️ ПАРАЗИТНЫЙ СПАЙ (КЗ при {kz_t_str}, I_кз = {i_loop_ma:+.2f} мА)"
+        footer_note = "В горячей петле циркулирует паразитный ток I_кз, шунтируя рабочий спай."
+    elif dt > 0:
+        badge_bg, badge_fg, badge_bd = tk["hot_soft"], tk["hot"], tk["hot"]
+        regime_label = f"🔥 ПРЯМОЙ ГРАДИЕНТ (ΔT = {dt:+.0f} °C, сигнал +)"
+        footer_note = f"Рабочий спай горячее клемм: термоток направлен по прямому контуру ({safe_el_a} → прибор → {safe_el_b})."
+    elif dt < 0:
+        badge_bg, badge_fg, badge_bd = tk["cold_soft"], tk["cold"], tk["cold"]
+        regime_label = f"❄️ ИНВЕРСИЯ ПОЛЯРНОСТИ (ΔT = {dt:+.0f} °C, сигнал −)"
+        footer_note = "Рабочий спай холоднее холодного спая: полярность ЭДС и направление термотока инвертированы."
+    else:
+        badge_bg, badge_fg, badge_bd = tk["nested"], tk["muted"], tk["border"]
+        regime_label = "⚖️ ТЕПЛОВОЕ РАВНОВЕСИЕ (ΔT = 0 °C, E = 0 мВ)"
+        footer_note = "Температуры спаев равны: результирующая термо-ЭДС и ток тождественно равны нулю."
+
+    if t_hot <= 10:
+        cam_bg, cam_bd, cam_fg = tk["cold_soft"], tk["cold"], tk["cold"]
+        cam_title = "КРИОСТАТ (ОХЛАЖДЕНИЕ)" if t_hot < 0 else "ХОЛОДНАЯ КАМЕРА"
+        cam_mode = "cold"
+    elif t_hot < 45:
+        cam_bg, cam_bd, cam_fg = tk["ok_soft"], tk["ok"], tk["ok"]
+        cam_title = "РАБОЧАЯ КАМЕРА"
+        cam_mode = "neutral"
+    else:
+        cam_bg, cam_bd, cam_fg = tk["hot_soft"], tk["hot"], tk["hot"]
+        cam_title = "ПЕЧЬ (РАБОЧИЙ СПАЙ)"
+        cam_mode = "hot"
+
+    cold_bg = tk["cold_soft"] if t_cold <= 5 else tk["nested"]
+    cold_bd = tk["cold"] if t_cold <= 5 else tk["border"]
+    cold_title = "ТАЮЩИЙ ЛЁД (0 °C)" if t_cold == 0 else ("ОХЛАЖД. КЛЕММЫ" if t_cold < 0 else "КОМПЕНСАЦИЯ (T_cold)")
+
+    meter_val_js = 0.0 if u_meter_mv is None else float(u_meter_mv)
+    t_kz_js = f"{t_kz_val:.0f} °C" if t_kz_val is not None else ""
+
+    open_svg_chunk = ""
+    if is_open:
+        open_svg_chunk = (
+            f'<rect x="234" y="84" width="30" height="22" fill="{tk["bg"]}" rx="4"/>'
+            f'<circle cx="249" cy="95" r="10" fill="none" stroke="{tk["err"]}" stroke-width="2.2" stroke-dasharray="3 2"/>'
+            f'<text x="249" y="117" text-anchor="middle" font-size="10.5" font-weight="800" fill="{tk["err"]}">ОБРЫВ</text>'
+        )
+
+    short_svg_chunk = ""
+    if is_short:
+        short_svg_chunk = (
+            f'<line x1="256" y1="93" x2="256" y2="139" stroke="{tk["warn"]}" stroke-width="4.5" stroke-linecap="round"/>'
+            f'<circle cx="256" cy="93" r="4.5" fill="{tk["warn"]}"/>'
+            f'<circle cx="256" cy="139" r="4.5" fill="{tk["warn"]}"/>'
+            f'<rect x="216" y="106" width="80" height="20" rx="6" fill="{tk["warn_soft"]}" stroke="{tk["warn"]}" stroke-width="1.3"/>'
+            f'<text x="256" y="120" text-anchor="middle" font-size="10" font-weight="800" fill="{tk["warn"]}">КЗ ({t_kz_js})</text>'
+        )
+
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <style>
+            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+            body {{
+                background: {tk["card"]};
+                color: {tk["text"]};
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                padding: 10px 12px;
+                overflow: hidden;
+            }}
+            .top-row {{
+                display: flex; flex-wrap: wrap; align-items: center;
+                justify-content: space-between; gap: 8px; margin-bottom: 8px;
+            }}
+            .title {{
+                font-size: 13.5px; font-weight: 700; color: {tk["text"]};
+            }}
+            .badge {{
+                font-size: 11.5px; font-weight: 700;
+                padding: 4px 10px; border-radius: 99px;
+                background: {badge_bg}; color: {badge_fg};
+                border: 1px solid {badge_bd};
+            }}
+            svg {{
+                width: 100%; height: auto; display: block;
+                background: {tk["bg"]};
+                border: 1px solid {tk["border_soft"]};
+                border-radius: 10px;
+            }}
+            .foot {{
+                margin-top: 7px; font-size: 11.5px; color: {tk["muted"]}; line-height: 1.35;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="top-row">
+            <div class="title">📡 Живая мнемосхема измерительного канала КИПиА ({safe_code})</div>
+            <div class="badge">{regime_label}</div>
+        </div>
+        <svg viewBox="0 0 760 212" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+                <clipPath id="clipCamL"><rect x="18" y="18" width="186" height="156" rx="12"/></clipPath>
+                <clipPath id="clipCamR"><rect x="566" y="28" width="176" height="136" rx="12"/></clipPath>
+            </defs>
+
+            <rect x="18" y="18" width="186" height="156" rx="12" fill="{cam_bg}" stroke="{cam_bd}" stroke-width="2.2"/>
+            <g id="fxLeft" clip-path="url(#clipCamL)"></g>
+            <text x="111" y="42" text-anchor="middle" font-size="11.5" font-weight="800" fill="{cam_fg}">{cam_title}</text>
+            <rect x="34" y="52" width="154" height="30" rx="8" fill="{tk["bg"]}" stroke="{cam_bd}" stroke-width="1.4"/>
+            <text x="111" y="72" text-anchor="middle" font-size="13.5" font-weight="800" fill="{tk["text"]}">T_hot = {t_hot:+.0f} °C</text>
+            <text x="111" y="102" text-anchor="middle" font-size="10.5" font-weight="700" fill="{tk["muted"]}">Рабочий спай ({safe_code})</text>
+            <circle cx="168" cy="126" r="9" fill="{cam_bd}" stroke="{tk["bg"]}" stroke-width="2"/>
+
+            <line x1="177" y1="121" x2="320" y2="70" stroke="{tk["hot"]}" stroke-width="3" stroke-linecap="round"/>
+            <line x1="177" y1="131" x2="320" y2="146" stroke="{tk["accent"]}" stroke-width="3" stroke-linecap="round"/>
+            <text x="242" y="76" text-anchor="middle" font-size="10.5" font-weight="700" fill="{tk["hot"]}">{safe_el_a}</text>
+            <text x="242" y="158" text-anchor="middle" font-size="10.5" font-weight="700" fill="{tk["accent"]}">{safe_el_b}</text>
+
+            {open_svg_chunk}
+            {short_svg_chunk}
+
+            <rect x="320" y="34" width="196" height="128" rx="12" fill="{tk["card"]}" stroke="{badge_bd}" stroke-width="2.2"/>
+            <text x="418" y="56" text-anchor="middle" font-size="11" font-weight="800" fill="{tk["muted"]}">ВТОРИЧНЫЙ ПРИБОР (мВ)</text>
+            <rect x="334" y="66" width="168" height="44" rx="8" fill="{tk["bg"]}" stroke="{tk["border_soft"]}" stroke-width="1.4"/>
+            <text x="418" y="93" text-anchor="middle" font-size="14" font-weight="800" fill="{badge_fg}">{safe_u_str}</text>
+            <text x="418" y="129" text-anchor="middle" font-size="10.5" font-weight="700" fill="{tk["text"]}">E_ген = {e_gen_mv:+.3f} мВ</text>
+            <text x="418" y="147" text-anchor="middle" font-size="10" font-weight="600" fill="{tk["muted"]}">R_вх = 1 МОм (компенс. вход)</text>
+
+            <line x1="516" y1="76" x2="566" y2="86" stroke="{tk["border"]}" stroke-width="2.2" stroke-dasharray="4 3"/>
+            <line x1="516" y1="126" x2="566" y2="116" stroke="{tk["border"]}" stroke-width="2.2" stroke-dasharray="4 3"/>
+
+            <rect x="566" y="28" width="176" height="136" rx="12" fill="{cold_bg}" stroke="{cold_bd}" stroke-width="2"/>
+            <g id="fxRight" clip-path="url(#clipCamR)"></g>
+            <text x="654" y="52" text-anchor="middle" font-size="10.5" font-weight="800" fill="{tk["accent"]}">{cold_title}</text>
+            <rect x="582" y="62" width="144" height="28" rx="8" fill="{tk["bg"]}" stroke="{cold_bd}" stroke-width="1.4"/>
+            <text x="654" y="81" text-anchor="middle" font-size="13" font-weight="800" fill="{tk["text"]}">T_cold = {t_cold:+.0f} °C</text>
+            <text x="654" y="114" text-anchor="middle" font-size="11.5" font-weight="800" fill="{badge_fg}">ΔT = {dt:+.0f} °C</text>
+            <text x="654" y="138" text-anchor="middle" font-size="10" font-weight="600" fill="{tk["muted"]}">Поправка CJC активна</text>
+
+            <g id="pulsesLayer"></g>
+
+            <text x="380" y="198" text-anchor="middle" font-size="11" font-weight="600" fill="{tk["muted"]}">
+                {html.escape(footer_note)}
+            </text>
+        </svg>
+        <div class="foot">Используйте быстрые режимы выше, чтобы проверить криостат (инверсия полярности), тающий лёд (0 °C) и поведение цепи при обрыве или КЗ.</div>
+        <script>
+            (function() {{
+                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                const camMode = "{cam_mode}";
+                const tHot = {float(t_hot)};
+                const tCold = {float(t_cold)};
+                const isOpen = {str(is_open).lower()};
+                const isShort = {str(is_short).lower()};
+                const uMeter = {meter_val_js};
+                const iLoop = {float(i_loop_ma)};
+
+                const fxL = document.getElementById("fxLeft");
+                const fxR = document.getElementById("fxRight");
+                const pLayer = document.getElementById("pulsesLayer");
+
+                const partsL = Array.from({{length: 14}}, (_, i) => ({{
+                    x: 28 + (i * 23) % 164,
+                    y: 26 + (i * 19) % 140,
+                    r: 1.8 + (i % 3) * 0.9,
+                    sp: 0.45 + (i % 4) * 0.2,
+                    ph: i * 0.7
+                }}));
+                const partsR = Array.from({{length: 8}}, (_, i) => ({{
+                    x: 576 + (i * 21) % 154,
+                    y: 36 + (i * 17) % 118,
+                    r: 1.6 + (i % 3) * 0.8,
+                    sp: 0.35 + (i % 3) * 0.18,
+                    ph: i * 0.8
+                }}));
+
+                let phaseMain = 0;
+                let phaseKz = 0;
+
+                function drawFrame() {{
+                    let htmlL = "";
+                    if (camMode === "cold") {{
+                        const intens = Math.min(1, (15 - tHot) / 165);
+                        partsL.forEach((p, idx) => {{
+                            if (!reduced) {{ p.y += p.sp * (0.7 + intens); p.ph += 0.03; }}
+                            if (p.y > 170) p.y = 22;
+                            const px = p.x + Math.sin(p.ph) * 4;
+                            htmlL += `<circle cx="${{px.toFixed(1)}}" cy="${{p.y.toFixed(1)}}" r="${{p.r.toFixed(1)}}" fill="{tk["cold"]}" opacity="${{(0.28 + intens * 0.45).toFixed(2)}}"/>`;
+                            if (idx % 4 === 0) {{
+                                htmlL += `<text x="${{(px - 3).toFixed(1)}}" y="${{(p.y + 3).toFixed(1)}}" font-size="9.5" fill="{tk["cold"]}" opacity="0.65">❄</text>`;
+                            }}
+                        }});
+                    }} else if (camMode === "hot") {{
+                        const intens = Math.min(1, (tHot - 40) / 800);
+                        htmlL += `<rect x="18" y="${{(164 - intens * 18).toFixed(1)}}" width="186" height="${{(12 + intens * 18).toFixed(1)}}" fill="{tk["hot"]}" opacity="${{(0.12 + intens * 0.18).toFixed(2)}}"/>`;
+                        partsL.forEach(p => {{
+                            if (!reduced) {{ p.y -= p.sp * (0.75 + intens * 1.4); p.ph += 0.045; }}
+                            if (p.y < 24) p.y = 168;
+                            const px = p.x + Math.sin(p.ph) * 3.5;
+                            htmlL += `<circle cx="${{px.toFixed(1)}}" cy="${{p.y.toFixed(1)}}" r="${{p.r.toFixed(1)}}" fill="{tk["hot"]}" opacity="${{(0.28 + intens * 0.5).toFixed(2)}}"/>`;
+                        }});
+                    }}
+                    fxL.innerHTML = htmlL;
+
+                    let htmlR = "";
+                    if (tCold <= 5) {{
+                        partsR.forEach(p => {{
+                            if (!reduced) {{ p.y += p.sp; p.ph += 0.025; }}
+                            if (p.y > 160) p.y = 32;
+                            const px = p.x + Math.sin(p.ph) * 3;
+                            htmlR += `<circle cx="${{px.toFixed(1)}}" cy="${{p.y.toFixed(1)}}" r="${{p.r.toFixed(1)}}" fill="{tk["cold"]}" opacity="0.45"/>`;
+                        }});
+                    }}
+                    fxR.innerHTML = htmlR;
+
+                    let pHtml = "";
+                    if (!isOpen && Math.abs(uMeter) > 0.02) {{
+                        const dir = uMeter >= 0 ? 1 : -1;
+                        const spd = Math.min(0.024, 0.005 + Math.abs(uMeter) * 0.00045);
+                        if (!reduced) phaseMain = (phaseMain + dir * spd + 1) % 1;
+                        const topSeg = isShort
+                            ? {{x1: 256, y1: 93, x2: 320, y2: 70}}
+                            : {{x1: 177, y1: 121, x2: 320, y2: 70}};
+                        const botSeg = isShort
+                            ? {{x1: 320, y1: 146, x2: 256, y2: 139}}
+                            : {{x1: 320, y1: 146, x2: 177, y2: 131}};
+                        [0.0, 0.33, 0.66].forEach(off => {{
+                            const t1 = (phaseMain + off) % 1;
+                            const x1 = topSeg.x1 + (topSeg.x2 - topSeg.x1) * t1;
+                            const y1 = topSeg.y1 + (topSeg.y2 - topSeg.y1) * t1;
+                            const x2 = botSeg.x1 + (botSeg.x2 - botSeg.x1) * t1;
+                            const y2 = botSeg.y1 + (botSeg.y2 - botSeg.y1) * t1;
+                            const col = dir > 0 ? "{tk["hot"]}" : "{tk["cold"]}";
+                            pHtml += `<circle cx="${{x1.toFixed(1)}}" cy="${{y1.toFixed(1)}}" r="3.6" fill="${{col}}" stroke="{tk["bg"]}" stroke-width="1"/>`;
+                            pHtml += `<circle cx="${{x2.toFixed(1)}}" cy="${{y2.toFixed(1)}}" r="3.6" fill="${{col}}" stroke="{tk["bg"]}" stroke-width="1"/>`;
+                        }});
+                    }}
+                    if (isShort && Math.abs(iLoop) > 0.005) {{
+                        const dirK = iLoop >= 0 ? 1 : -1;
+                        if (!reduced) phaseKz = (phaseKz + dirK * 0.018 + 1) % 1;
+                        const loopPts = [
+                            [177, 121], [256, 93], [256, 139], [177, 131]
+                        ];
+                        [0.0, 0.5].forEach(off => {{
+                            const u = ((phaseKz + off) % 1) * 4;
+                            const idx = Math.floor(u) % 4;
+                            const frac = u - Math.floor(u);
+                            const a = loopPts[idx];
+                            const b = loopPts[(idx + 1) % 4];
+                            const lx = a[0] + (b[0] - a[0]) * frac;
+                            const ly = a[1] + (b[1] - a[1]) * frac;
+                            pHtml += `<circle cx="${{lx.toFixed(1)}}" cy="${{ly.toFixed(1)}}" r="3.8" fill="{tk["warn"]}" stroke="{tk["bg"]}" stroke-width="1"/>`;
+                        }});
+                    }}
+                    pLayer.innerHTML = pHtml;
+
+                    if (!reduced) requestAnimationFrame(drawFrame);
+                }}
+                drawFrame();
+            }})();
+        </script>
+    </body>
+    </html>
+    """
+
+
+def build_seebeck_1821_interactive_html(theme_mode: str = "Светлая (дневная)") -> str:
+    """
+    Интерактивный исторический опыт Т. Зеебека (1821 г.) для Этапа 1 теории:
+    замкнутая рамка Висмут–Медь с регулируемыми температурами двух спаев T1 и T2
+    и реагирующей магнитной стрелкой компаса внутри контура.
+    """
+    tk = _get_widget_theme_tokens(theme_mode)
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <style>
+            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+            body {{
+                background: {tk["card"]}; color: {tk["text"]};
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                padding: 12px;
+            }}
+            .head {{
+                display: flex; flex-wrap: wrap; align-items: center;
+                justify-content: space-between; gap: 8px; margin-bottom: 10px;
+            }}
+            .head h4 {{ font-size: 14px; font-weight: 800; color: {tk["text"]}; }}
+            .pill {{
+                font-size: 11.5px; font-weight: 700; padding: 3px 10px;
+                border-radius: 99px; background: {tk["nested"]};
+                border: 1px solid {tk["border_soft"]}; color: {tk["accent"]};
+            }}
+            .ctrl-grid {{
+                display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;
+            }}
+            @media (max-width: 520px) {{ .ctrl-grid {{ grid-template-columns: 1fr; }} }}
+            .ctrl-box {{
+                background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 8px; padding: 8px 10px;
+            }}
+            .ctrl-box label {{
+                display: flex; justify-content: space-between;
+                font-size: 12px; font-weight: 700; margin-bottom: 4px;
+            }}
+            input[type="range"] {{ width: 100%; accent-color: {tk["accent"]}; cursor: pointer; }}
+            .btn-row {{
+                display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+            }}
+            button {{
+                background: {tk["nested"]}; color: {tk["text"]};
+                border: 1px solid {tk["border"]}; border-radius: 8px;
+                padding: 5px 11px; font-size: 12px; font-weight: 700; cursor: pointer;
+            }}
+            button:hover {{ border-color: {tk["accent"]}; color: {tk["accent"]}; }}
+            canvas {{
+                width: 100%; height: 215px; display: block;
+                background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
+            }}
+            .status {{
+                margin-top: 8px; font-size: 12px; color: {tk["muted"]}; line-height: 1.4;
+            }}
+            .status strong {{ color: {tk["text"]}; }}
+        </style>
+    </head>
+    <body>
+        <div class="head">
+            <h4>🧭 Интерактивный опыт Зеебека (1821 г.): Висмут (Bi) + Медь (Cu)</h4>
+            <span id="dtPill" class="pill">ΔT = +100 °C</span>
+        </div>
+        <div class="ctrl-grid">
+            <div class="ctrl-box">
+                <label><span>Левый спай T₁:</span><span id="t1Lbl" style="color:{tk["hot"]}">+120 °C</span></label>
+                <input id="t1Rng" type="range" min="-20" max="240" step="5" value="120"/>
+            </div>
+            <div class="ctrl-box">
+                <label><span>Правый спай T₂:</span><span id="t2Lbl" style="color:{tk["cold"]}">+20 °C</span></label>
+                <input id="t2Rng" type="range" min="-20" max="240" step="5" value="20"/>
+            </div>
+        </div>
+        <div class="btn-row">
+            <button id="btnSwap" type="button">🔁 Поменять спаи местами</button>
+            <button id="btnEq" type="button">⚖️ Выровнять (T₁ = T₂)</button>
+            <button id="btnHeat" type="button">🔥 Нагреть левый спай (+180 °C)</button>
+        </div>
+        <canvas id="cv1821" width="680" height="215"></canvas>
+        <div id="stLine" class="status"></div>
+        <script>
+            (function() {{
+                const cv = document.getElementById("cv1821");
+                const t1Rng = document.getElementById("t1Rng");
+                const t2Rng = document.getElementById("t2Rng");
+                const t1Lbl = document.getElementById("t1Lbl");
+                const t2Lbl = document.getElementById("t2Lbl");
+                const dtPill = document.getElementById("dtPill");
+                const stLine = document.getElementById("stLine");
+                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+                let curAngle = 0;
+                let pulseT = 0;
+
+                document.getElementById("btnSwap").onclick = () => {{
+                    const tmp = t1Rng.value;
+                    t1Rng.value = t2Rng.value;
+                    t2Rng.value = tmp;
+                    if (reduced) draw();
+                }};
+                document.getElementById("btnEq").onclick = () => {{
+                    t1Rng.value = 20;
+                    t2Rng.value = 20;
+                    if (reduced) draw();
+                }};
+                document.getElementById("btnHeat").onclick = () => {{
+                    t1Rng.value = 180;
+                    t2Rng.value = 20;
+                    if (reduced) draw();
+                }};
+
+                function draw() {{
+                    const rect = cv.getBoundingClientRect();
+                    const w = Math.max(280, rect.width || 680);
+                    const h = 215;
+                    const dpr = window.devicePixelRatio || 1;
+                    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {{
+                        cv.width = Math.round(w * dpr);
+                        cv.height = Math.round(h * dpr);
+                    }}
+                    const ctx = cv.getContext("2d");
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+
+                    const t1 = Number(t1Rng.value);
+                    const t2 = Number(t2Rng.value);
+                    const dt = t1 - t2;
+                    const eMv = (72.0 * dt) / 1000.0;
+
+                    t1Lbl.textContent = (t1 > 0 ? "+" : "") + t1 + " °C";
+                    t2Lbl.textContent = (t2 > 0 ? "+" : "") + t2 + " °C";
+                    dtPill.textContent = "ΔT = " + (dt > 0 ? "+" : "") + dt + " °C | E ≈ " + (eMv >= 0 ? "+" : "") + eMv.toFixed(2) + " мВ";
+
+                    const targetAngle = Math.max(-1.15, Math.min(1.15, (dt / 180) * 1.05));
+                    curAngle = reduced ? targetAngle : curAngle + (targetAngle - curAngle) * 0.12;
+
+                    const cx = w / 2, cy = h / 2 + 4;
+                    const rx = Math.min(w * 0.34, 210);
+                    const ry = 60;
+
+                    ctx.lineWidth = 9;
+                    ctx.strokeStyle = "#d97706";
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, rx, ry, 0, Math.PI, 0);
+                    ctx.stroke();
+
+                    ctx.strokeStyle = "#64748b";
+                    ctx.beginPath();
+                    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI);
+                    ctx.stroke();
+
+                    ctx.font = "bold 12px sans-serif";
+                    ctx.fillStyle = "#d97706";
+                    ctx.textAlign = "center";
+                    ctx.fillText("Медь (Cu)", cx, cy - ry - 12);
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText("Висмут (Bi)", cx, cy + ry + 20);
+
+                    if (Math.abs(dt) >= 5) {{
+                        const dir = dt > 0 ? 1 : -1;
+                        if (!reduced) pulseT = (pulseT + dir * Math.min(0.025, 0.004 + Math.abs(dt) * 0.0001) + 1) % 1;
+                        for (let k = 0; k < 6; k++) {{
+                            const ang = ((pulseT + k / 6) % 1) * Math.PI * 2;
+                            const px = cx + Math.cos(ang) * rx;
+                            const py = cy + Math.sin(ang) * ry;
+                            ctx.fillStyle = dir > 0 ? "{tk["hot"]}" : "{tk["cold"]}";
+                            ctx.beginPath();
+                            ctx.arc(px, py, 4.2, 0, Math.PI * 2);
+                            ctx.fill();
+                        }}
+                    }}
+
+                    const drawJunction = (jx, jy, temp, lbl) => {{
+                        const col = temp >= 50 ? "{tk["hot"]}" : (temp <= 10 ? "{tk["cold"]}" : "{tk["ok"]}");
+                        if (temp >= 60) {{
+                            ctx.fillStyle = "rgba(234, 88, 12, 0.22)";
+                            ctx.beginPath(); ctx.arc(jx, jy, 19, 0, Math.PI * 2); ctx.fill();
+                        }} else if (temp <= 5) {{
+                            ctx.fillStyle = "rgba(2, 132, 199, 0.22)";
+                            ctx.beginPath(); ctx.arc(jx, jy, 18, 0, Math.PI * 2); ctx.fill();
+                        }}
+                        ctx.fillStyle = col;
+                        ctx.beginPath(); ctx.arc(jx, jy, 11, 0, Math.PI * 2); ctx.fill();
+                        ctx.strokeStyle = "{tk["bg"]}";
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                        ctx.fillStyle = "{tk["text"]}";
+                        ctx.font = "bold 11px sans-serif";
+                        ctx.fillText(lbl + ": " + temp + "°C", jx, jy - 24);
+                    }};
+                    drawJunction(cx - rx, cy, t1, "T₁");
+                    drawJunction(cx + rx, cy, t2, "T₂");
+
+                    ctx.fillStyle = "{tk["nested"]}";
+                    ctx.strokeStyle = "{tk["border"]}";
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath(); ctx.arc(cx, cy, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.font = "bold 10px sans-serif";
+                    ctx.fillText("N", cx, cy - 29);
+                    ctx.fillText("S", cx, cy + 36);
+
+                    ctx.save();
+                    ctx.translate(cx, cy);
+                    ctx.rotate(curAngle);
+                    ctx.fillStyle = "#dc2626";
+                    ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(0, -32); ctx.lineTo(5, 0); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = "#2563eb";
+                    ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(0, 32); ctx.lineTo(5, 0); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+                    ctx.restore();
+
+                    if (Math.abs(dt) < 1) {{
+                        stLine.innerHTML = "<strong>Результат:</strong> температуры спаев равны (T₁ = T₂) — термоток отсутствует, стрелка компаса неподвижна в направлении N–S.";
+                    }} else if (dt > 0) {{
+                        stLine.innerHTML = "<strong>Результат:</strong> левый спай горячее (ΔT = +" + dt + " °C) — в контуре идёт термоток, стрелка отклоняется на <strong>+" + Math.round(curAngle * 57.3) + "°</strong>.";
+                    }} else {{
+                        stLine.innerHTML = "<strong>Результат:</strong> правый спай горячее (ΔT = " + dt + " °C) — направление термотока и отклонение стрелки (<strong>" + Math.round(curAngle * 57.3) + "°</strong>) сменились на противоположные.";
+                    }}
+
+                    if (!reduced) requestAnimationFrame(draw);
+                }}
+                if (reduced) {{
+                    t1Rng.oninput = draw;
+                    t2Rng.oninput = draw;
+                }}
+                draw();
+            }})();
+        </script>
+    </body>
+    </html>
+    """
+
+
+def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (дневная)") -> str:
+    """
+    Интерактивный симулятор микрофизики для Этапа 2 теории:
+    Вкладка 1 — диффузия носителей заряда (электроны / дырки / компенсация в свинце) и встречное поле E_T;
+    Вкладка 2 — контакт двух металлов, потенциальные ямы, выравнивание уровня Ферми E_F и внешняя КРП.
+    """
+    tk = _get_widget_theme_tokens(theme_mode)
+    active_fg = "#ffffff" if tk["is_light"] else "#0b111a"
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <style>
+            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+            body {{
+                background: {tk["card"]}; color: {tk["text"]};
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                padding: 12px;
+            }}
+            .tabs {{
+                display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+            }}
+            .tab-btn {{
+                padding: 6px 12px; border-radius: 8px;
+                border: 1px solid {tk["border"]}; background: {tk["nested"]};
+                color: {tk["text"]}; font-size: 12.5px; font-weight: 700; cursor: pointer;
+            }}
+            .tab-btn.active {{
+                background: {tk["accent"]}; border-color: {tk["accent"]};
+                color: {active_fg};
+            }}
+            .panel {{ display: none; }}
+            .panel.active {{ display: block; }}
+            .bar {{
+                display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+                justify-content: space-between; margin-bottom: 10px;
+                background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 8px; padding: 8px 10px;
+            }}
+            .chip-row {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+            .chip {{
+                padding: 5px 10px; border-radius: 7px; border: 1px solid {tk["border_soft"]};
+                background: {tk["bg"]}; color: {tk["text"]}; font-size: 11.5px; font-weight: 700; cursor: pointer;
+            }}
+            .chip.active {{
+                background: {tk["accent"]}; border-color: {tk["accent"]};
+                color: {active_fg};
+            }}
+            .slider-wrap {{ min-width: 210px; flex: 1; max-width: 310px; }}
+            .slider-wrap label {{
+                display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 3px;
+            }}
+            input[type="range"] {{ width: 100%; accent-color: {tk["accent"]}; cursor: pointer; }}
+            canvas {{
+                width: 100%; height: 220px; display: block;
+                background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
+            }}
+            .note {{
+                margin-top: 8px; font-size: 12px; color: {tk["muted"]}; line-height: 1.45;
+            }}
+            .note strong {{ color: {tk["text"]}; }}
+        </style>
+    </head>
+    <body>
+        <div class="tabs">
+            <button type="button" class="tab-btn active" id="tabDiffBtn">⚛️ 1. Диффузия носителей и поле E_T</button>
+            <button type="button" class="tab-btn" id="tabFermiBtn">🔋 2. Контакт двух металлов и уровень Ферми</button>
+        </div>
+
+        <div id="panelDiff" class="panel active">
+            <div class="bar">
+                <div class="chip-row">
+                    <button type="button" class="chip active" data-mode="e">Металл / n-тип (e⁻, α &lt; 0)</button>
+                    <button type="button" class="chip" data-mode="h">p-полупроводник (p⁺, α &gt; 0)</button>
+                    <button type="button" class="chip" data-mode="pb">Свинец Pb (компенсация, α ≈ 0)</button>
+                </div>
+                <div class="slider-wrap">
+                    <label><span>Перепад ΔT = T₁ − T₂:</span><span id="diffDtLbl" style="color:{tk["hot"]}">+160 °C</span></label>
+                    <input id="diffDtRng" type="range" min="-250" max="350" step="10" value="160"/>
+                </div>
+            </div>
+            <canvas id="cvDiff" width="700" height="220"></canvas>
+            <div id="diffNote" class="note"></div>
+        </div>
+
+        <div id="panelFermi" class="panel">
+            <div class="bar">
+                <div class="chip-row">
+                    <button type="button" class="chip" data-pair="4.5,4.3">ТХА (Хромель / Алюмель)</button>
+                    <button type="button" class="chip" data-pair="4.5,4.7">ТЖК (Железо / Константан)</button>
+                    <button type="button" class="chip" data-pair="4.65,4.7">ТМК (Медь / Константан)</button>
+                    <button type="button" class="chip active" data-pair="4.2,5.1">Учебный контраст (4.2 / 5.1 эВ)</button>
+                </div>
+            </div>
+            <div class="bar">
+                <div class="slider-wrap">
+                    <label><span>Работа выхода A_в1 (Металл А):</span><span id="a1Lbl" style="color:{tk["accent"]}">4.20 эВ</span></label>
+                    <input id="a1Rng" type="range" min="2.2" max="5.8" step="0.05" value="4.2"/>
+                </div>
+                <div class="slider-wrap">
+                    <label><span>Работа выхода A_в2 (Металл B):</span><span id="a2Lbl" style="color:{tk["hot"]}">5.10 эВ</span></label>
+                    <input id="a2Rng" type="range" min="2.2" max="5.8" step="0.05" value="5.1"/>
+                </div>
+            </div>
+            <canvas id="cvFermi" width="700" height="220"></canvas>
+            <div id="fermiNote" class="note"></div>
+        </div>
+
+        <script>
+            (function() {{
+                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                const tabDiffBtn = document.getElementById("tabDiffBtn");
+                const tabFermiBtn = document.getElementById("tabFermiBtn");
+                const panelDiff = document.getElementById("panelDiff");
+                const panelFermi = document.getElementById("panelFermi");
+
+                tabDiffBtn.onclick = () => {{
+                    tabDiffBtn.classList.add("active"); tabFermiBtn.classList.remove("active");
+                    panelDiff.classList.add("active"); panelFermi.classList.remove("active");
+                }};
+                tabFermiBtn.onclick = () => {{
+                    tabFermiBtn.classList.add("active"); tabDiffBtn.classList.remove("active");
+                    panelFermi.classList.add("active"); panelDiff.classList.remove("active");
+                    drawFermi();
+                }};
+
+                let carrierMode = "e";
+                document.querySelectorAll("#panelDiff .chip").forEach(btn => {{
+                    btn.onclick = () => {{
+                        document.querySelectorAll("#panelDiff .chip").forEach(b => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        carrierMode = btn.dataset.mode;
+                        if (reduced) drawDiff();
+                    }};
+                }});
+                const diffRng = document.getElementById("diffDtRng");
+                const diffLbl = document.getElementById("diffDtLbl");
+                const diffNote = document.getElementById("diffNote");
+                const cvDiff = document.getElementById("cvDiff");
+
+                const pts = Array.from({{length: 38}}, (_, i) => ({{
+                    x: 0.06 + (i * 0.073) % 0.88,
+                    y: 0.16 + ((i * 0.19) % 0.68),
+                    vx: ((i % 5) - 2) * 0.0012,
+                    kind: i % 2 === 0 ? "e" : "h"
+                }}));
+
+                function drawDiff() {{
+                    const rect = cvDiff.getBoundingClientRect();
+                    const w = Math.max(280, rect.width || 700);
+                    const h = 220;
+                    const dpr = window.devicePixelRatio || 1;
+                    if (cvDiff.width !== Math.round(w * dpr) || cvDiff.height !== Math.round(h * dpr)) {{
+                        cvDiff.width = Math.round(w * dpr);
+                        cvDiff.height = Math.round(h * dpr);
+                    }}
+                    const ctx = cvDiff.getContext("2d");
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+
+                    const dt = Number(diffRng.value);
+                    diffLbl.textContent = (dt > 0 ? "+" : "") + dt + " °C";
+                    diffLbl.style.color = dt > 0 ? "{tk["hot"]}" : (dt < 0 ? "{tk["cold"]}" : "{tk["muted"]}");
+
+                    const padX = 34, boxY = 38, boxW = w - padX * 2, boxH = 126;
+                    const grad = ctx.createLinearGradient(padX, 0, padX + boxW, 0);
+                    const str = Math.min(0.36, Math.abs(dt) / 900 + 0.08);
+                    if (dt >= 0) {{
+                        grad.addColorStop(0, `rgba(234, 88, 12, ${{str}})`);
+                        grad.addColorStop(1, `rgba(2, 132, 199, ${{str}})`);
+                    }} else {{
+                        grad.addColorStop(0, `rgba(2, 132, 199, ${{str}})`);
+                        grad.addColorStop(1, `rgba(234, 88, 12, ${{str}})`);
+                    }}
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(padX, boxY, boxW, boxH);
+                    ctx.strokeStyle = "{tk["border"]}";
+                    ctx.lineWidth = 1.6;
+                    ctx.strokeRect(padX, boxY, boxW, boxH);
+
+                    ctx.font = "bold 12px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = dt >= 0 ? "{tk["hot"]}" : "{tk["cold"]}";
+                    ctx.fillText(dt >= 0 ? "Левый торец (горячий T₁)" : "Левый торец (холодный T₁)", padX, 25);
+                    ctx.textAlign = "right";
+                    ctx.fillStyle = dt >= 0 ? "{tk["cold"]}" : "{tk["hot"]}";
+                    ctx.fillText(dt >= 0 ? "Правый торец (холодный T₂)" : "Правый торец (горячий T₂)", padX + boxW, 25);
+
+                    const drift = (dt / 350) * 0.0045;
+                    pts.forEach(p => {{
+                        const isHole = (carrierMode === "h") || (carrierMode === "pb" && p.kind === "h");
+                        if (!reduced) {{
+                            p.x += p.vx + drift;
+                            if (p.x > 0.96) p.x = 0.04;
+                            if (p.x < 0.04) p.x = 0.96;
+                        }}
+                        const px = padX + 10 + p.x * (boxW - 20);
+                        const py = boxY + 12 + p.y * (boxH - 24);
+                        ctx.beginPath();
+                        ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+                        ctx.fillStyle = isHole ? "#ea580c" : "#0284c7";
+                        ctx.fill();
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = "bold 10px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText(isHole ? "+" : "−", px, py + 3.5);
+                    }});
+
+                    if (Math.abs(dt) >= 15) {{
+                        ctx.font = "bold 17px sans-serif";
+                        ctx.textAlign = "center";
+                        if (carrierMode === "pb") {{
+                            ctx.fillStyle = "{tk["ok"]}";
+                            ctx.fillText("0", padX + 22, boxY + boxH / 2 + 6);
+                            ctx.fillText("0", padX + boxW - 22, boxY + boxH / 2 + 6);
+                        }} else {{
+                            const leftPlus = (carrierMode === "e" && dt > 0) || (carrierMode === "h" && dt < 0);
+                            ctx.fillStyle = leftPlus ? "#dc2626" : "#0284c7";
+                            ctx.fillText(leftPlus ? "+ +" : "− −", padX + 26, boxY + boxH / 2 + 6);
+                            ctx.fillStyle = leftPlus ? "#0284c7" : "#dc2626";
+                            ctx.fillText(leftPlus ? "− −" : "+ +", padX + boxW - 26, boxY + boxH / 2 + 6);
+
+                            const ay = boxY + boxH + 24;
+                            ctx.strokeStyle = "{tk["accent"]}";
+                            ctx.lineWidth = 2.2;
+                            ctx.beginPath();
+                            ctx.moveTo(w / 2 - 58, ay);
+                            ctx.lineTo(w / 2 + 58, ay);
+                            ctx.stroke();
+                            const tipX = leftPlus ? (w / 2 + 58) : (w / 2 - 58);
+                            const sgn = leftPlus ? -1 : 1;
+                            ctx.beginPath();
+                            ctx.moveTo(tipX, ay);
+                            ctx.lineTo(tipX + sgn * 9, ay - 5);
+                            ctx.lineTo(tipX + sgn * 9, ay + 5);
+                            ctx.closePath();
+                            ctx.fillStyle = "{tk["accent"]}";
+                            ctx.fill();
+                            ctx.font = "bold 11.5px sans-serif";
+                            ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, ay + 18);
+                        }}
+                    }}
+
+                    if (Math.abs(dt) < 15) {{
+                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> тепловое движение хаотично в обе стороны, заряд на концах не накапливается и термо-ЭДС равна нулю.";
+                    }} else if (carrierMode === "e") {{
+                        diffNote.innerHTML = "<strong>Электронная проводимость (α &lt; 0):</strong> горячие электроны диффундируют к холодному концу, заряжая его отрицательно (−), а горячий конец остаётся положительным (+).";
+                    }} else if (carrierMode === "h") {{
+                        diffNote.innerHTML = "<strong>Дырочная проводимость (α &gt; 0):</strong> положительные носители (дырки) смещаются к холодному концу, формируя на нём положительный потенциал (+).";
+                    }} else {{
+                        diffNote.innerHTML = "<strong>Компенсация (эталонный свинец Pb):</strong> вклады противоположных носителей взаимно компенсируются — суммарная разность потенциалов близка к нулю.";
+                    }}
+
+                    if (!reduced) requestAnimationFrame(drawDiff);
+                }}
+
+                const a1Rng = document.getElementById("a1Rng");
+                const a2Rng = document.getElementById("a2Rng");
+                const a1Lbl = document.getElementById("a1Lbl");
+                const a2Lbl = document.getElementById("a2Lbl");
+                const fermiNote = document.getElementById("fermiNote");
+                const cvFermi = document.getElementById("cvFermi");
+
+                document.querySelectorAll("#panelFermi .chip").forEach(btn => {{
+                    btn.onclick = () => {{
+                        document.querySelectorAll("#panelFermi .chip").forEach(b => b.classList.remove("active"));
+                        btn.classList.add("active");
+                        const [v1, v2] = btn.dataset.pair.split(",");
+                        a1Rng.value = v1;
+                        a2Rng.value = v2;
+                        drawFermi();
+                    }};
+                }});
+
+                function drawFermi() {{
+                    const rect = cvFermi.getBoundingClientRect();
+                    const w = Math.max(280, rect.width || 700);
+                    const h = 220;
+                    const dpr = window.devicePixelRatio || 1;
+                    cvFermi.width = Math.round(w * dpr);
+                    cvFermi.height = Math.round(h * dpr);
+                    const ctx = cvFermi.getContext("2d");
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+
+                    const a1 = Number(a1Rng.value);
+                    const a2 = Number(a2Rng.value);
+                    a1Lbl.textContent = a1.toFixed(2) + " эВ";
+                    a2Lbl.textContent = a2.toFixed(2) + " эВ";
+                    const krp = a2 - a1;
+
+                    const mid = w / 2;
+                    const wellW = Math.min(200, w * 0.34);
+                    const fermiY = 148;
+                    const botY = 198;
+                    const top1Y = fermiY - a1 * 18;
+                    const top2Y = fermiY - a2 * 18;
+
+                    ctx.fillStyle = "rgba(3, 105, 161, 0.16)";
+                    ctx.strokeStyle = "{tk["accent"]}";
+                    ctx.lineWidth = 2;
+                    ctx.fillRect(mid - wellW, top1Y, wellW, botY - top1Y);
+                    ctx.strokeRect(mid - wellW, top1Y, wellW, botY - top1Y);
+                    ctx.fillStyle = "rgba(3, 105, 161, 0.28)";
+                    ctx.fillRect(mid - wellW, fermiY, wellW, botY - fermiY);
+
+                    ctx.fillStyle = "rgba(234, 88, 12, 0.16)";
+                    ctx.strokeStyle = "{tk["hot"]}";
+                    ctx.fillRect(mid, top2Y, wellW, botY - top2Y);
+                    ctx.strokeRect(mid, top2Y, wellW, botY - top2Y);
+                    ctx.fillStyle = "rgba(234, 88, 12, 0.28)";
+                    ctx.fillRect(mid, fermiY, wellW, botY - fermiY);
+
+                    ctx.setLineDash([6, 4]);
+                    ctx.strokeStyle = "{tk["ok"]}";
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath();
+                    ctx.moveTo(mid - wellW - 22, fermiY);
+                    ctx.lineTo(mid + wellW + 22, fermiY);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    ctx.font = "bold 12px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "{tk["accent"]}";
+                    ctx.fillText("Металл А (A_в1 = " + a1.toFixed(2) + " эВ)", mid - wellW / 2, Math.max(18, top1Y - 8));
+                    ctx.fillStyle = "{tk["hot"]}";
+                    ctx.fillText("Металл B (A_в2 = " + a2.toFixed(2) + " эВ)", mid + wellW / 2, Math.max(18, top2Y - 8));
+                    ctx.fillStyle = "{tk["ok"]}";
+                    ctx.fillText("Общий уровень Ферми E_F (термодинамическое равновесие)", mid, fermiY + 26);
+
+                    if (Math.abs(krp) < 0.01) {{
+                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = 0.00 В:</strong> работы выхода равны, перераспределения электронов на контакте нет.";
+                    }} else if (krp > 0) {{
+                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = +" + krp.toFixed(2) + " В:</strong> так как A_в1 &lt; A_в2, электроны переходят из <strong>Металла А в Металл B</strong> (Металл А заряжается +, Металл B заряжается −). При разных температурах двух спаев зависимость E_F(T) создаёт контактный вклад в термо-ЭДС.";
+                    }} else {{
+                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = " + krp.toFixed(2) + " В:</strong> так как A_в1 &gt; A_в2, электроны переходят из <strong>Металла B в Металл А</strong> (Металл B заряжается +, Металл А заряжается −).";
+                    }}
+                }}
+
+                a1Rng.oninput = drawFermi;
+                a2Rng.oninput = drawFermi;
+                if (reduced) diffRng.oninput = drawDiff;
+                drawDiff();
+                drawFermi();
+            }})();
+        </script>
+    </body>
+    </html>
+    """
+
+
+def build_single_3d_showcase_canvas_html(
+    model_kind: str,
+    title: str,
+    subtitle: str,
+    theme_mode: str = "Светлая (дневная)",
+) -> str:
+    """
+    Компактная интерактивная 3D-сцена на HTML5 Canvas (вращение мышью или пальцем)
+    для витрины применений на Этапе 6 теории в единой палитре KIP Simulator.
+    """
+    tk = _get_widget_theme_tokens(theme_mode)
+    safe_title = html.escape(title)
+    safe_sub = html.escape(subtitle)
+    return f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <style>
+            * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+            body {{
+                background: {tk["card"]}; color: {tk["text"]};
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+                overflow: hidden;
+            }}
+            .box {{
+                position: relative; width: 100%; height: 185px;
+                background: {tk["bg"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 10px; overflow: hidden; cursor: grab; user-select: none;
+            }}
+            .box:active {{ cursor: grabbing; }}
+            canvas {{ width: 100%; height: 100%; display: block; }}
+            .hint {{
+                position: absolute; top: 7px; right: 8px;
+                font-size: 10.5px; font-weight: 700; color: {tk["muted"]};
+                background: {tk["card"]}; border: 1px solid {tk["border_soft"]};
+                padding: 2px 8px; border-radius: 99px; pointer-events: none;
+            }}
+            .cap {{
+                position: absolute; bottom: 7px; left: 9px; right: 9px;
+                font-size: 11px; color: {tk["muted"]}; pointer-events: none;
+            }}
+            .cap strong {{ color: {tk["text"]}; }}
+        </style>
+    </head>
+    <body>
+        <div class="box" id="dragBox">
+            <canvas id="cv3d" width="340" height="185"></canvas>
+            <div class="hint">↻ Вращайте</div>
+            <div class="cap"><strong>{safe_title}</strong> — {safe_sub}</div>
+        </div>
+        <script>
+            (function() {{
+                const box = document.getElementById("dragBox");
+                const cv = document.getElementById("cv3d");
+                const kind = "{model_kind}";
+                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                const st = {{ yaw: 0.45, pitch: 0.24, drag: false, lx: 0, ly: 0 }};
+
+                const startDrag = (x, y) => {{ st.drag = true; st.lx = x; st.ly = y; }};
+                const moveDrag = (x, y) => {{
+                    if (!st.drag) return;
+                    st.yaw += (x - st.lx) * 0.014;
+                    st.pitch = Math.max(-0.7, Math.min(0.7, st.pitch + (y - st.ly) * 0.01));
+                    st.lx = x; st.ly = y;
+                    if (reduced) render();
+                }};
+                box.addEventListener("mousedown", e => startDrag(e.clientX, e.clientY));
+                window.addEventListener("mousemove", e => moveDrag(e.clientX, e.clientY));
+                window.addEventListener("mouseup", () => {{ st.drag = false; }});
+                box.addEventListener("touchstart", e => {{
+                    if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }}, {{passive: true}});
+                box.addEventListener("touchmove", e => {{
+                    if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+                }}, {{passive: true}});
+                box.addEventListener("touchend", () => {{ st.drag = false; }});
+
+                function proj(x, y, z, cx, cy) {{
+                    const cyw = Math.cos(st.yaw), syw = Math.sin(st.yaw);
+                    const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+                    const x1 = x * cyw - z * syw;
+                    const z1 = x * syw + z * cyw;
+                    const y2 = y * cp - z1 * sp;
+                    const z2 = y * sp + z1 * cp;
+                    const sc = 260 / (260 + z2);
+                    return {{ x: cx + x1 * sc, y: cy + y2 * sc, z: z2 }};
+                }}
+
+                let tick = 0;
+                function render() {{
+                    tick += 0.02;
+                    if (!st.drag && !reduced) st.yaw += 0.008;
+                    const rect = cv.getBoundingClientRect();
+                    const w = Math.max(200, rect.width || 340);
+                    const h = 185;
+                    const dpr = window.devicePixelRatio || 1;
+                    if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {{
+                        cv.width = Math.round(w * dpr);
+                        cv.height = Math.round(h * dpr);
+                    }}
+                    const ctx = cv.getContext("2d");
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.clearRect(0, 0, w, h);
+                    const cx = w / 2, cy = h / 2 - 8;
+
+                    if (kind === "probe") {{
+                        const bw = 20, bh = 17, bd = 24;
+                        const vs = [
+                            [-bw,-bh,-bd],[bw,-bh,-bd],[bw,bh,-bd],[-bw,bh,-bd],
+                            [-bw,-bh,bd],[bw,-bh,bd],[bw,bh,bd],[-bw,bh,bd]
+                        ].map(v => proj(v[0], v[1], v[2], cx - 10, cy));
+                        const faces = [
+                            {{i:[0,1,2,3], c:"#334155"}}, {{i:[4,5,6,7], c:"#1e293b"}},
+                            {{i:[0,1,5,4], c:"#475569"}}, {{i:[2,3,7,6], c:"#0f172a"}},
+                            {{i:[1,2,6,5], c:"#3b4a63"}}, {{i:[0,3,7,4], c:"#273449"}}
+                        ].sort((a,b) => b.i.reduce((s,k)=>s+vs[k].z,0) - a.i.reduce((s,k)=>s+vs[k].z,0));
+                        faces.forEach(f => {{
+                            ctx.beginPath();
+                            f.i.forEach((k, idx) => idx===0 ? ctx.moveTo(vs[k].x, vs[k].y) : ctx.lineTo(vs[k].x, vs[k].y));
+                            ctx.closePath(); ctx.fillStyle = f.c; ctx.fill();
+                            ctx.strokeStyle = "{tk["border"]}"; ctx.lineWidth = 1; ctx.stroke();
+                        }});
+                        const p0 = proj(0, 2, bd, cx - 10, cy);
+                        const p1 = proj(0, 12, bd + 66, cx - 10, cy);
+                        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 7; ctx.lineCap = "round";
+                        ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+                        const r = 11.5 + Math.sin(tick * 3) * 1.4;
+                        ctx.fillStyle = "{tk["hot"]}";
+                        ctx.beginPath(); ctx.arc(p1.x, p1.y, r, 0, Math.PI * 2); ctx.fill();
+                    }} else if (kind === "teg") {{
+                        const tilt = Math.sin(st.yaw) * 14;
+                        ctx.fillStyle = "{tk["cold_soft"]}"; ctx.strokeStyle = "{tk["cold"]}"; ctx.lineWidth = 2;
+                        ctx.fillRect(cx - 70 + tilt * 0.3, cy - 42, 140, 13);
+                        ctx.strokeRect(cx - 70 + tilt * 0.3, cy - 42, 140, 13);
+                        ctx.fillStyle = "{tk["hot_soft"]}"; ctx.strokeStyle = "{tk["hot"]}";
+                        ctx.fillRect(cx - 70 - tilt * 0.3, cy + 28, 140, 13);
+                        ctx.strokeRect(cx - 70 - tilt * 0.3, cy + 28, 140, 13);
+                        const cols = ["#0284c7", "#ea580c", "#0284c7", "#ea580c"];
+                        const lbls = ["n", "p", "n", "p"];
+                        for (let i = 0; i < 4; i++) {{
+                            const bx = cx - 54 + i * 30;
+                            ctx.fillStyle = cols[i];
+                            ctx.fillRect(bx, cy - 26, 18, 51);
+                            ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px sans-serif";
+                            ctx.textAlign = "center"; ctx.fillText(lbls[i], bx + 9, cy + 3);
+                        }}
+                    }} else if (kind === "rtg") {{
+                        const tilt = Math.sin(st.yaw) * 14;
+                        ctx.fillStyle = "{tk["nested"]}"; ctx.strokeStyle = "{tk["border"]}"; ctx.lineWidth = 1.6;
+                        for (let f = -1; f <= 1; f += 2) {{
+                            ctx.beginPath();
+                            ctx.moveTo(cx + f * 26, cy - 26);
+                            ctx.lineTo(cx + f * 76, cy - 22 - f * tilt * 0.35);
+                            ctx.lineTo(cx + f * 76, cy + 22 - f * tilt * 0.35);
+                            ctx.lineTo(cx + f * 26, cy + 26);
+                            ctx.closePath(); ctx.fill(); ctx.stroke();
+                        }}
+                        ctx.fillStyle = "#1e293b";
+                        ctx.fillRect(cx - 26, cy - 38, 52, 76);
+                        ctx.strokeRect(cx - 26, cy - 38, 52, 76);
+                        ctx.fillStyle = "{tk["hot"]}";
+                        ctx.beginPath(); ctx.arc(cx, cy, 12 + Math.sin(tick * 3) * 1.8, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = "#ffffff"; ctx.font = "bold 9.5px sans-serif";
+                        ctx.textAlign = "center"; ctx.fillText("Pu-238", cx, cy + 3);
+                    }} else {{
+                        const shift = Math.sin(st.yaw) * 16;
+                        ctx.fillStyle = "{tk["hot_soft"]}"; ctx.strokeStyle = "{tk["hot"]}"; ctx.lineWidth = 1.8;
+                        ctx.fillRect(cx - 62, cy - 42, 124, 82);
+                        ctx.strokeRect(cx - 62, cy - 42, 124, 82);
+                        ctx.strokeStyle = "#64748b"; ctx.lineWidth = 7; ctx.lineCap = "round";
+                        ctx.beginPath();
+                        ctx.moveTo(cx - 46 + shift * 0.25, cy - 24);
+                        ctx.lineTo(cx + 46 + shift * 0.25, cy - 24);
+                        ctx.lineTo(cx - 46 + shift * 0.25, cy);
+                        ctx.lineTo(cx + 46 + shift * 0.25, cy);
+                        ctx.lineTo(cx - 46 + shift * 0.25, cy + 24);
+                        ctx.lineTo(cx + 46 + shift * 0.25, cy + 24);
+                        ctx.stroke();
+                        ctx.fillStyle = "{tk["accent"]}";
+                        ctx.beginPath(); ctx.arc(cx + shift * 0.25, cy, 6.5, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = "{tk["hot"]}";
+                        ctx.beginPath(); ctx.arc(cx + 46 + shift * 0.25, cy + 24, 6.5, 0, Math.PI * 2); ctx.fill();
+                    }}
+                    if (!reduced) requestAnimationFrame(render);
+                }}
+                render();
+            }})();
+        </script>
+    </body>
+    </html>
+    """
+
+
+def _stand1_apply_temp_preset(t_hot_target: int, t_cold_target: int | None = None) -> None:
+    """Применяет быстрый пресет температур в Стенде №1 с безопасной синхронизацией слайдеров."""
+    spec = THERMOCOUPLES_DB[st.session_state["stand1_sensor_name"]]
+    clamped_hot = int(np.clip(int(t_hot_target), int(spec["min_t"]), int(spec["max_t"])))
+    st.session_state["stand1_t_hot"] = clamped_hot
+    st.session_state["stand1_t_hot_slider"] = clamped_hot
+    if t_cold_target is not None:
+        clamped_cold = int(np.clip(int(t_cold_target), -50, 100))
+        st.session_state["stand1_t_cold"] = clamped_cold
+        st.session_state["stand1_t_cold_slider"] = clamped_cold
+
+
+def _stand1_record_journal_point(
+    sensor_code: str,
+    t_cold: float,
+    t_hot: float,
+    e_gen_mv: float,
+    u_meter_mv: float | None,
+    seebeck_hot: float,
+    fault_mode: str,
+) -> None:
+    """Добавляет текущую рабочую точку Стенда №1 в лабораторный журнал измерений."""
+    journal = list(st.session_state.get("stand1_lab_journal", []))
+    journal.append({
+        "sensor": sensor_code,
+        "t_cold": float(t_cold),
+        "t_hot": float(t_hot),
+        "delta_t": float(t_hot - t_cold),
+        "e_gen_mv": float(e_gen_mv),
+        "u_meter_mv": None if u_meter_mv is None else float(u_meter_mv),
+        "seebeck_uv": float(seebeck_hot),
+        "fault": fault_mode,
+    })
+    st.session_state["stand1_lab_journal"] = journal[-30:]
+
+
+def _stand1_auto_series_journal(sensor_name: str, t_cold: float) -> None:
+    """Автоматически снимает серию опорных точек по реальной таблице НСХ выбранной термопары."""
+    spec = THERMOCOUPLES_DB[sensor_name]
+    s_code = spec["short_code"]
+    t_min, t_max = int(spec["min_t"]), int(spec["max_t"])
+    candidates = [-100, 0, 100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200]
+    temps_run = [t for t in candidates if t_min <= t <= t_max]
+    e_cold = calculate_nominal_emf(sensor_name, t_cold)
+    records = []
+    for th in temps_run:
+        e_h = calculate_nominal_emf(sensor_name, float(th))
+        e_g = e_h - e_cold
+        s_h = calculate_seebeck_diff(sensor_name, float(th))
+        records.append({
+            "sensor": s_code,
+            "t_cold": float(t_cold),
+            "t_hot": float(th),
+            "delta_t": float(th - t_cold),
+            "e_gen_mv": float(e_g),
+            "u_meter_mv": float(e_g),
+            "seebeck_uv": float(s_h),
+            "fault": "Норма",
+        })
+    st.session_state["stand1_lab_journal"] = records
+
+
+def _compute_stand1_interval_sensitivity(sensor_name: str, journal: list[dict]) -> pd.DataFrame:
+    """
+    Вычисляет среднюю дифференциальную чувствительность S_ср = ΔE / ΔT по температурным интервалам:
+    если в журнале есть не менее 2 точек для текущей термопары в интервале — считает по журналу,
+    иначе даёт справочную оценку по таблице НСХ (помечается звёздочкой).
+    """
+    spec = THERMOCOUPLES_DB[sensor_name]
+    s_code = spec["short_code"]
+    t_max = float(spec["max_t"])
+    intervals = [(0, 200), (200, 500), (500, min(800, int(t_max)))]
+    if t_max >= 1100:
+        intervals.append((800, min(1200, int(t_max))))
+
+    own_pts = sorted(
+        [r for r in journal if r["sensor"] == s_code and r["fault"] == "Норма"],
+        key=lambda x: x["t_hot"],
+    )
+    rows = []
+    for a, b in intervals:
+        if b <= a:
+            continue
+        in_rng = [r for r in own_pts if a <= r["t_hot"] <= b]
+        if len(in_rng) >= 2 and (in_rng[-1]["t_hot"] - in_rng[0]["t_hot"]) > 0:
+            s_avg = ((in_rng[-1]["e_gen_mv"] - in_rng[0]["e_gen_mv"]) / (in_rng[-1]["t_hot"] - in_rng[0]["t_hot"])) * 1000.0
+            src = "По замерам журнала"
+        else:
+            e_a = calculate_nominal_emf(sensor_name, float(a))
+            e_b = calculate_nominal_emf(sensor_name, float(b))
+            s_avg = ((e_b - e_a) / float(b - a)) * 1000.0
+            src = "Справочно по таблице НСХ*"
+        rows.append({
+            "Интервал T_hot, °C": f"{a} … {b} °C",
+            "Средняя чувствительность S_ср, мкВ/°C": f"{s_avg:.2f}",
+            "Средняя чувствительность, мВ/°C": f"{(s_avg / 1000.0):.5f}",
+            "Источник расчёта": src,
+        })
+    return pd.DataFrame(rows)
+
+
+def _open_avt_refinery_scenario() -> None:
+    """Открывает раздел «Подбор термопары» сразу с предзагруженным сценарием трубчатой печи АВТ."""
+    for sc in INDUSTRIAL_SCENARIOS_CAT_A:
+        if sc.get("id") == "ind_refinery_avt_furnace":
+            _apply_industrial_scenario_to_state(sc)
+            break
+    navigate_to_section("Подбор термопары")
+
+
+def render_stand2_analytics_block(
+    metal_1: str,
+    metal_2: str,
+    t_hot_s2: float,
+    t_cold_s2: float,
+    theme_mode: str = "Светлая (дневная)",
+) -> None:
+    """
+    Интерактивная аналитическая панель Стенда №2 на нативном Plotly:
+    1) Термоэлектрический ряд металлов METALS_DB с подсветкой выбранных ветвей А и B;
+    2) Профиль локальной генерации dE/dx вдоль стенки печи (закон последовательных температур);
+    3) Компромисс параметров и добротность ZT = α²σT/κ от концентрации носителей заряда.
+    """
+    st.subheader("📊 Интерактивная аналитика: ряд металлов, профиль градиента и ZT")
+    tab_options = [
+        "Термоэлектрический ряд (METALS_DB)",
+        "Профиль генерации dE/dx в стенке печи",
+        "Добротность ZT и оптимизация материалов",
+    ]
+    cur_tab = st.session_state.get("stand2_analytics_tab", tab_options[0])
+    if cur_tab not in tab_options:
+        cur_tab = tab_options[0]
+    chosen_tab = st.radio(
+        "Выберите аналитическую характеристику:",
+        options=tab_options,
+        index=tab_options.index(cur_tab),
+        horizontal=True,
+        key="stand2_analytics_radio",
+    )
+    st.session_state["stand2_analytics_tab"] = chosen_tab
+
+    is_light = (theme_mode == "Светлая (дневная)")
+    tpl = "plotly_white" if is_light else "plotly_dark"
+    bg_col = "#FFFFFF" if is_light else "#0E1117"
+    font_col = "#0F172A" if is_light else "#EEF2F6"
+    grid_col = "rgba(15,23,42,0.14)" if is_light else "rgba(255,255,255,0.12)"
+
+    if chosen_tab == tab_options[0]:
+        items = sorted(METALS_DB.items(), key=lambda kv: kv[1]["seebeck"])
+        names = [k.split("(")[0].strip() for k, _ in items]
+        vals = [v["seebeck"] for _, v in items]
+        bar_colors = []
+        for full_name, _meta in items:
+            if full_name == metal_1:
+                bar_colors.append("#c2410c" if is_light else "#fb923c")
+            elif full_name == metal_2:
+                bar_colors.append("#0369a1" if is_light else "#38bdf8")
+            else:
+                bar_colors.append("#94a3b8" if is_light else "#475569")
+
+        fig_m = go.Figure(go.Bar(
+            x=names,
+            y=vals,
+            marker_color=bar_colors,
+            text=[f"{v:+.1f}" for v in vals],
+            textposition="outside",
+            hovertemplate="<b>%{x}</b><br>S (~20 °C) = %{y:+.1f} мкВ/°C<extra></extra>",
+        ))
+        fig_m.update_layout(
+            template=tpl, paper_bgcolor=bg_col, plot_bgcolor=bg_col,
+            font=dict(color=font_col), height=360, margin=dict(l=52, r=18, t=26, b=52),
+            yaxis=dict(title="Коэффициент Зеебека S (~20 °C), мкВ/°C", gridcolor=grid_col, zeroline=True),
+            xaxis=dict(title="Металлы и сплавы из базы Стенда №2"),
+        )
+        st.plotly_chart(fig_m, use_container_width=True, config={"responsive": True, "displaylogo": False})
+
+        s1, s2 = METALS_DB[metal_1]["seebeck"], METALS_DB[metal_2]["seebeck"]
+        m1_s, m2_s = metal_1.split("(")[0].strip(), metal_2.split("(")[0].strip()
+        if s1 == s2:
+            st.caption("Ветвь А и Ветвь B имеют одинаковый коэффициент Зеебека — результирующий термоток равен нулю.")
+        else:
+            low_m, high_m = (m2_s, m1_s) if s1 > s2 else (m1_s, m2_s)
+            st.caption(
+                f"🔍 **Правило направления термотока (выделены ветви А и B):** "
+                f"через более горячий спай термоток направлен от материала с меньшим коэффициентом S (**{low_m}**) "
+                f"к материалу с большим S (**{high_m}**). Разность |S_пары| = **{abs(s1 - s2):.1f} мкВ/°C**."
+            )
+
+    elif chosen_tab == tab_options[1]:
+        x_norm = np.linspace(0.0, 100.0, 120)
+        sig = 1.0 / (1.0 + np.exp((x_norm - 48.0) / 7.5))
+        t_prof = t_cold_s2 + (t_hot_s2 - t_cold_s2) * sig
+        grad_abs = np.abs(np.gradient(t_prof, x_norm))
+        grad_pct = (grad_abs / np.max(grad_abs) * 100.0) if np.max(grad_abs) > 1e-9 else np.zeros_like(grad_abs)
+
+        fig_p = go.Figure()
+        fig_p.add_trace(go.Scatter(
+            x=x_norm, y=t_prof, mode="lines", name="Температура вдоль провода T(x), °C",
+            line=dict(color="#c2410c" if is_light else "#fb923c", width=3),
+            hovertemplate="x/L = %{x:.0f}%<br>T(x) = %{y:.1f} °C<extra></extra>",
+        ))
+        fig_p.add_trace(go.Scatter(
+            x=x_norm, y=grad_pct, mode="lines", fill="tozeroy",
+            name="Плотность генерации |dE/dx|, % от пика",
+            yaxis="y2",
+            line=dict(color="#0369a1" if is_light else "#38bdf8", width=2.5),
+            hovertemplate="x/L = %{x:.0f}%<br>Вклад |dE/dx| = %{y:.0f}%<extra></extra>",
+        ))
+        fig_p.update_layout(
+            template=tpl, paper_bgcolor=bg_col, plot_bgcolor=bg_col,
+            font=dict(color=font_col), height=370, margin=dict(l=54, r=54, t=26, b=78),
+            hovermode="x unified",
+            xaxis=dict(title="Координата вдоль термоэлектрода от горячего спая (0%) к холодному (100%)", gridcolor=grid_col),
+            yaxis=dict(title="Температура T(x), °C", gridcolor=grid_col),
+            yaxis2=dict(title="Вклад в ЭДС |dE/dx|, %", overlaying="y", side="right", range=[0, 115]),
+            legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
+        )
+        st.plotly_chart(fig_p, use_container_width=True, config={"responsive": True, "displaylogo": False})
+        st.caption(
+            "📌 **Иллюстрация закона последовательных температур (правила Магнуса):** термо-ЭДС формируется "
+            "не в изотермической точке спая, а на участке проводников, проходящем через зону градиента температур (стенку печи)."
+        )
+
+    else:
+        log_n = np.linspace(15.0, 22.0, 120)
+        u = (log_n - 15.0) / 7.0
+        alpha_norm = np.maximum(0.06, 1.0 - u * 0.92) * 100.0
+        sigma_norm = (u ** 1.55) * 100.0
+        kappa_norm = (0.18 + (u ** 1.8) * 0.82) * 100.0
+        zt_norm = np.exp(-((u - 0.55) / 0.16) ** 2) * 100.0
+
+        fig_z = go.Figure()
+        fig_z.add_trace(go.Scatter(x=log_n, y=alpha_norm, name="|α| (коэфф. Зеебека)", line=dict(color="#0369a1" if is_light else "#38bdf8", width=2.4)))
+        fig_z.add_trace(go.Scatter(x=log_n, y=sigma_norm, name="σ (электропроводность)", line=dict(color="#15803d" if is_light else "#4ade80", width=2.4)))
+        fig_z.add_trace(go.Scatter(x=log_n, y=kappa_norm, name="κ (теплопроводность)", line=dict(color="#64748b", width=2, dash="dash")))
+        fig_z.add_trace(go.Scatter(x=log_n, y=zt_norm, name="Добротность ZT = α²σT/κ", line=dict(color="#c2410c" if is_light else "#fb923c", width=3.5)))
+        fig_z.update_layout(
+            template=tpl, paper_bgcolor=bg_col, plot_bgcolor=bg_col,
+            font=dict(color=font_col), height=370, margin=dict(l=54, r=20, t=26, b=84),
+            hovermode="x unified",
+            xaxis=dict(title="Логарифм концентрации носителей log₁₀(n, см⁻³): диэлектрики (15) → полупроводники (19) → металлы (22)", gridcolor=grid_col),
+            yaxis=dict(title="Нормированная величина, % от максимума", gridcolor=grid_col, range=[0, 108]),
+            legend=dict(orientation="h", yanchor="top", y=-0.24, xanchor="center", x=0.5),
+        )
+        st.plotly_chart(fig_z, use_container_width=True, config={"responsive": True, "displaylogo": False})
+        st.caption(
+            "📌 **Качественная диаграмма оптимизации ZT (Этап 5 теории):** у металлов высока σ, но низок |α| и велика κ; "
+            "оптимум добротности ZT достигается в легированных полупроводниках (n ~ 10¹⁹ см⁻³), поэтому их применяют в ТЭГ и модулях Пельтье."
+        )
+
+
+# =====================================================================
 # 5. НАВИГАЦИЯ, УПРАВЛЕНИЕ СОСТОЯНИЕМ И СТРУКТУРИРОВАННАЯ БОКОВАЯ ПАНЕЛЬ
 # =====================================================================
 MAIN_SECTIONS = [
@@ -3018,6 +4439,9 @@ def init_app_session_state() -> None:
         "glossary_search": "",
         "gen_desired_s": 75.0,
         "theory_subtab": "Изучение по этапам (1–6)",
+        # Журнал замеров Стенда №1 и интерактивная аналитика Стенда №2
+        "stand1_lab_journal": [],
+        "stand2_analytics_tab": "Термоэлектрический ряд (METALS_DB)",
     }
     for key, val in defaults.items():
         if key not in st.session_state:
@@ -3877,6 +5301,41 @@ def render_stand_1_section(params: dict) -> None:
         st.session_state["stand1_t_hot"] = int(t_hot)
         st.session_state["stand1_t_cold"] = int(t_cold)
 
+        st.caption("Быстрые режимы проверки (криостат, тающий лёд, равновесие и рабочий нагрев):")
+        pr_cols = st.columns(4)
+        with pr_cols[0]:
+            st.button(
+                "❄️ Криостат (−150 °C)",
+                key="s1_preset_cryo",
+                use_container_width=True,
+                on_click=_stand1_apply_temp_preset,
+                args=(-150, 20),
+            )
+        with pr_cols[1]:
+            st.button(
+                "🧊 Тающий лёд (T_cold = 0 °C)",
+                key="s1_preset_ice",
+                use_container_width=True,
+                on_click=_stand1_apply_temp_preset,
+                args=(int(t_hot), 0),
+            )
+        with pr_cols[2]:
+            st.button(
+                "⚖️ Равновесие (ΔT = 0)",
+                key="s1_preset_eq",
+                use_container_width=True,
+                on_click=_stand1_apply_temp_preset,
+                args=(int(t_cold), int(t_cold)),
+            )
+        with pr_cols[3]:
+            st.button(
+                "🔥 Рабочий (+500 °C)",
+                key="s1_preset_work",
+                use_container_width=True,
+                on_click=_stand1_apply_temp_preset,
+                args=(500, 20),
+            )
+
     fault_cfg = render_stand_fault_panel("stand1", t_cold=t_cold, t_hot=t_hot)
     circuit_fault_mode = fault_cfg["circuit_fault_mode"]
     open_circuit_meter_mode = fault_cfg["open_circuit_meter_mode"]
@@ -3969,6 +5428,25 @@ def render_stand_1_section(params: dict) -> None:
     theme_mode_cur = params.get("theme_mode", THEME_MODE_OPTIONS[0])
     is_light_ui = (theme_mode_cur == "Светлая (дневная)")
 
+    # 5.1. ЖИВАЯ МНЕМОСХЕМА ИЗМЕРИТЕЛЬНОГО КАНАЛА КИПиА
+    with st.container(border=True):
+        components.html(
+            build_stand1_mnemoscheme_html(
+                sensor_code=spec["short_code"],
+                electrodes=spec["electrodes"],
+                t_hot=t_hot,
+                t_cold=t_cold,
+                e_gen_mv=phys["e_gen_mv"],
+                u_meter_mv=phys["u_meter_mv"],
+                u_meter_str=phys["u_meter_str"],
+                fault_mode=circuit_fault_mode,
+                t_kz_val=t_kz_stand1,
+                i_loop_ma=phys["i_loop_ma"],
+                theme_mode=theme_mode_cur,
+            ),
+            height=295 if is_mobile_view else 315,
+        )
+
     # 6. ГРАФИК И 7. 3D-ВИЗУАЛИЗАЦИЯ (рядом на ПК, вертикально на телефоне)
     def _draw_stand1_plot() -> None:
         st.subheader("График: формирование Термо-ЭДС на характеристике НСХ")
@@ -4045,6 +5523,21 @@ def render_stand_1_section(params: dict) -> None:
                 )
             ))
 
+        journal_cur_sensor = [
+            r for r in st.session_state.get("stand1_lab_journal", [])
+            if r["sensor"] == spec["short_code"] and r["u_meter_mv"] is not None
+        ]
+        if journal_cur_sensor:
+            j_x = [r["t_hot"] for r in journal_cur_sensor]
+            j_y = [r["e_gen_mv"] for r in journal_cur_sensor]
+            all_y_stand1.append(np.array(j_y, dtype=float))
+            fig_stand1.add_trace(go.Scatter(
+                x=j_x, y=j_y, mode="markers",
+                name=f"Точки журнала ({len(j_x)})",
+                marker=dict(size=9, color="#7c3aed" if is_light_ui else "#c084fc", symbol="star", line=dict(width=1, color=marker_ring_col)),
+                hovertemplate="Замер журнала<br>T_hot = %{x:.0f} °C<br>E_ген = %{y:+.3f} мВ<extra></extra>"
+            ))
+
         if "ai_alloy" in st.session_state:
             ai = st.session_state["ai_alloy"]
             a1, a2, a3 = ai["coeffs"]["a1"], ai["coeffs"]["a2"], ai["coeffs"]["a3"]
@@ -4098,6 +5591,63 @@ def render_stand_1_section(params: dict) -> None:
             _draw_stand1_plot()
         with col_3d:
             _draw_stand1_3d()
+
+    # 7.1. ЛАБОРАТОРНЫЙ ЖУРНАЛ ЗАМЕРОВ И РАСЧЁТ ЧУВСТВИТЕЛЬНОСТИ ПО ИНТЕРВАЛАМ
+    st.subheader("📋 Лабораторный журнал измерений и расчёт средней чувствительности S_ср")
+    with st.container(border=True):
+        st.caption(
+            "Фиксируйте рабочие точки в журнал (они сразу появятся звёздочками на графике НСХ) "
+            "или снимите автоматическую серию по всему диапазону, чтобы сравнить среднюю чувствительность S_ср = ΔE / ΔT в разных интервалах температур."
+        )
+        jb1, jb2, jb3 = st.columns(3)
+        with jb1:
+            st.button(
+                "➕ Записать текущую точку",
+                key="s1_journal_add_btn",
+                type="primary",
+                use_container_width=True,
+                on_click=_stand1_record_journal_point,
+                args=(spec["short_code"], t_cold, t_hot, phys["e_gen_mv"], phys["u_meter_mv"], seebeck_hot, circuit_fault_mode),
+            )
+        with jb2:
+            st.button(
+                "⚡ Снять серию по диапазону НСХ",
+                key="s1_journal_series_btn",
+                use_container_width=True,
+                on_click=_stand1_auto_series_journal,
+                args=(sensor_name, t_cold),
+            )
+        with jb3:
+            st.button(
+                "🗑️ Очистить журнал",
+                key="s1_journal_clear_btn",
+                use_container_width=True,
+                on_click=lambda: st.session_state.__setitem__("stand1_lab_journal", []),
+            )
+
+        journal_rows = st.session_state.get("stand1_lab_journal", [])
+        if journal_rows:
+            df_j = pd.DataFrame([
+                {
+                    "№": i + 1,
+                    "НСХ": r["sensor"],
+                    "T_cold, °C": f"{r['t_cold']:+.0f}",
+                    "T_hot, °C": f"{r['t_hot']:+.0f}",
+                    "ΔT, °C": f"{r['delta_t']:+.0f}",
+                    "E_ген, мВ": f"{r['e_gen_mv']:+.3f}",
+                    "U_приб, мВ": "ОБРЫВ" if r["u_meter_mv"] is None else f"{r['u_meter_mv']:+.3f}",
+                    "S(T_hot), мкВ/°C": f"{r['seebeck_uv']:.2f}",
+                    "Режим": r["fault"],
+                }
+                for i, r in enumerate(journal_rows)
+            ])
+            st.dataframe(df_j, use_container_width=True, hide_index=True, height=210)
+        else:
+            st.info("Журнал пока пуст. Нажмите «➕ Записать текущую точку» или «⚡ Снять серию по диапазону НСХ».")
+
+        st.markdown("**Средняя чувствительность по температурным интервалам ($S_{\text{ср}} = \Delta E / \Delta T$):**")
+        df_int = _compute_stand1_interval_sensitivity(sensor_name, journal_rows)
+        st.dataframe(df_int, use_container_width=True, hide_index=True)
 
     # 8. ДОПОЛНИТЕЛЬНЫЕ ПОЯСНЕНИЯ
     st.subheader("Дополнительные пояснения")
@@ -4492,6 +6042,16 @@ def render_stand_2_section(params: dict) -> None:
             _draw_stand2_plot()
         with col_r:
             _draw_stand2_3d()
+
+    # 7.1. ИНТЕРАКТИВНАЯ АНАЛИТИКА (РЯД МЕТАЛЛОВ, ПРОФИЛЬ dE/dx, ДОБРОТНОСТЬ ZT)
+    with st.container(border=True):
+        render_stand2_analytics_block(
+            metal_1=metal_1,
+            metal_2=metal_2,
+            t_hot_s2=t_hot_s2,
+            t_cold_s2=t_cold_s2,
+            theme_mode=theme_mode_cur,
+        )
 
     # 8. ДОПОЛНИТЕЛЬНЫЕ ПОЯСНЕНИЯ
     st.subheader("Дополнительные пояснения")
@@ -4902,6 +6462,12 @@ def render_stage_1() -> None:
         "Рисунок 2. Упрощённая схема опыта Зеебека, описанного в реферате."
     )
 
+    with st.container(border=True):
+        components.html(
+            build_seebeck_1821_interactive_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
+            height=415,
+        )
+
     st.markdown("### 1.5. Дальнейшее развитие термоэлектричества")
     st.markdown(
         "В реферате отмечены следующие этапы развития исследований:\n\n"
@@ -4961,6 +6527,14 @@ def render_stage_2() -> None:
         "assets/02_carrier_diffusion.png",
         "Рисунок 4. Пояснение диффузии носителей заряда. Схема показывает общее направление процесса, описанного в реферате."
     )
+
+    with st.container(border=True):
+        st.markdown("#### 🔬 Интерактивная модель: диффузия носителей и контакт двух металлов")
+        st.caption("Переключайте вкладки, изменяйте градиент температур ΔT и работы выхода металлов, чтобы наблюдать формирование внутреннего поля E_T и выравнивание уровня Ферми E_F.")
+        components.html(
+            build_carrier_diffusion_lab_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
+            height=435,
+        )
 
     st.markdown("### 2.3. Коэффициент Зеебека и материалы")
     st.markdown(
@@ -5251,6 +6825,68 @@ def render_stage_6() -> None:
         "компонентов и медицинские приборы. В реферате также отмечено начало серийного выпуска советского "
         "термоэлектрического холодильника «Морозко» в 1956 году."
     )
+
+    st.markdown("### 6.4.1. Интерактивная 3D-витрина применений (вращайте модели мышью или пальцем)")
+    st.caption("Повращайте 3D-макеты и переходите сразу к соответствующему инженерному стенду или расчёту в KIP Simulator:")
+    t_mode_s6 = st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])
+    is_mob_s6 = (st.session_state.get("chart_display_mode") == "Смартфон (320–430 px)")
+    showcase_items = [
+        (
+            "probe",
+            "Термопреобразователь (ГОСТ 6616-94)",
+            "защитный чехол и рабочий спай",
+            "🔬 Открыть Стенд №1 (НСХ)",
+            "stand1",
+        ),
+        (
+            "teg",
+            "Полупроводниковый модуль p–n",
+            "термогенератор ТЭГ и модуль Пельтье",
+            "🔬 Открыть Стенд №2 (Пары и ZT)",
+            "stand2",
+        ),
+        (
+            "rtg",
+            "Космический РИТЭГ (Pu-238)",
+            "автономное питание зондов «Вояджер»",
+            "📘 Открыть Справочный помощник",
+            "assistant",
+        ),
+        (
+            "avt",
+            "Нефтепереработка: печь АВТ",
+            "погружной и поверхностный (tube-skin) контроль",
+            "🧭 Открыть подбор под печь АВТ",
+            "avt",
+        ),
+    ]
+
+    def _render_showcase_card(idx_c: int, item: tuple) -> None:
+        m_kind, m_title, m_sub, btn_lbl, action_id = item
+        with st.container(border=True):
+            components.html(
+                build_single_3d_showcase_canvas_html(m_kind, m_title, m_sub, t_mode_s6),
+                height=192,
+            )
+            if action_id == "stand1":
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[0],))
+            elif action_id == "stand2":
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=_bottom_nav_to_stand, args=(LAB_STAND_OPTIONS[1],))
+            elif action_id == "assistant":
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", use_container_width=True, on_click=navigate_to_section, args=("Справочный помощник",))
+            else:
+                st.button(btn_lbl, key=f"s6_3d_btn_{idx_c}", type="primary", use_container_width=True, on_click=_open_avt_refinery_scenario)
+
+    if is_mob_s6:
+        for i_c, it_c in enumerate(showcase_items):
+            _render_showcase_card(i_c, it_c)
+    else:
+        for row_i in range(0, 4, 2):
+            c_left, c_right = st.columns(2)
+            with c_left:
+                _render_showcase_card(row_i, showcase_items[row_i])
+            with c_right:
+                _render_showcase_card(row_i + 1, showcase_items[row_i + 1])
 
     st.markdown("### 6.5. Итог")
     st.markdown(
@@ -5754,8 +7390,6 @@ def render_myth_detector_game(stage_titles: list[str]) -> None:
         with st.container():
             st.markdown('<div class="kip-inline-pair-marker" aria-hidden="true"></div>', unsafe_allow_html=True)
             v_col1, v_col2 = st.columns(2)
-        st.caption("Шаг 1 из 2: нажмите кнопку ниже — это научный факт из реферата или миф?")
-        v_col1, v_col2 = st.columns(2)
         with v_col1:
             if st.button(
                 "✅ ПРАВДА",
