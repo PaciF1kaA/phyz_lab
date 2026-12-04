@@ -809,10 +809,17 @@ def get_visual_system_css(
             border-radius: var(--kip-radius-sm);
         }}
 
+        [data-baseweb="select"] > div,
+        [data-baseweb="select"] > div > div {{
+            background-color: var(--kip-bg-nested) !important;
+            color: var(--kip-text-primary) !important;
+        }}
+
         [data-baseweb="select"] span,
         [data-baseweb="select"] input,
         [data-baseweb="select"] svg {{
             color: var(--kip-text-primary) !important;
+            fill: currentColor;
         }}
 
         [data-baseweb="popover"],
@@ -1343,7 +1350,8 @@ def get_visual_system_css(
             gap: 0.2rem;
         }}
 
-        .kip-scenario-img-box svg {{
+        .kip-scenario-img-box svg,
+        .kip-scenario-img-box img {{
             max-width: 148px;
             max-height: 76px;
             width: auto;
@@ -1561,11 +1569,11 @@ def get_visual_system_css(
             display: block;
         }}
 
-        [data-testid="stVerticalBlock"] > div:has(.kip-mobile-nav-2x2-marker),
-        [data-testid="stVerticalBlock"] > div:has(.kip-top-nav-wrap-marker),
-        [data-testid="stVerticalBlock"] > div:has(.kip-inline-pair-marker),
-        [data-testid="stVerticalBlock"] > div:has(.kip-scroll-anchor),
-        [data-testid="stVerticalBlock"] > div:has(iframe[height="0"]) {{
+        [data-testid="stVerticalBlock"] > div:not(:has([data-testid="stVerticalBlock"])):not(:has([data-testid="stTabs"])):not(:has([data-testid="stHorizontalBlock"])):has(.kip-mobile-nav-2x2-marker),
+        [data-testid="stVerticalBlock"] > div:not(:has([data-testid="stVerticalBlock"])):not(:has([data-testid="stTabs"])):not(:has([data-testid="stHorizontalBlock"])):has(.kip-top-nav-wrap-marker),
+        [data-testid="stVerticalBlock"] > div:not(:has([data-testid="stVerticalBlock"])):not(:has([data-testid="stTabs"])):not(:has([data-testid="stHorizontalBlock"])):has(.kip-inline-pair-marker),
+        [data-testid="stVerticalBlock"] > div:not(:has([data-testid="stVerticalBlock"])):not(:has([data-testid="stTabs"])):not(:has([data-testid="stHorizontalBlock"])):has(.kip-scroll-anchor),
+        [data-testid="stVerticalBlock"] > div:not(:has([data-testid="stVerticalBlock"])):not(:has([data-testid="stTabs"])):not(:has([data-testid="stHorizontalBlock"])):has(iframe[height="0"]) {{
             margin: 0 !important;
             padding: 0 !important;
             height: 0 !important;
@@ -6457,7 +6465,8 @@ def render_reference_assistant_section() -> None:
 def render_seebeck_experiment_svg_figure() -> None:
     """
     Отрисовывает чистую векторную схему опыта Томаса Зеебека (1821–1823 гг.)
-    без наезжающих подписей в нижней части и без сторонних ссылок.
+    через data:image/svg+xml;base64 — без наезжающих подписей и с 100% защитой
+    от разбора Markdown как блока кода.
     """
     is_light = (st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0]) == "Светлая (дневная)")
     bg = "#ffffff" if is_light else "#161b24"
@@ -6468,43 +6477,37 @@ def render_seebeck_experiment_svg_figure() -> None:
     node_stroke = "#334155" if is_light else "#cbd5e1"
     compass_bg = "#f8fafc" if is_light else "#0e1117"
 
-    svg_html = f"""
-    <figure class="kip-theory-figure">
-        <svg viewBox="0 0 760 390" width="100%" xmlns="http://www.w3.org/2000/svg"
-             style="background:{bg}; border-radius:8px; display:block; margin:0 auto;">
-            <text x="380" y="34" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif"
-                  font-size="22" font-weight="800" fill="{txt}">Опыт Томаса Зеебека (1821–1823 гг.)</text>
-            <text x="380" y="66" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif"
-                  font-size="18" font-weight="700" fill="{cu}">Медь</text>
-
-            <polyline points="200,290 200,90 560,90" fill="none" stroke="{cu}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
-            <polyline points="560,90 560,290 200,290" fill="none" stroke="{bi}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
-
-            <circle cx="200" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
-            <circle cx="560" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
-            <circle cx="200" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
-            <circle cx="560" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>
-
-            <text x="108" y="182" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">Замкнутая</text>
-            <text x="108" y="202" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">цепь</text>
-            <text x="642" y="182" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">Второй</text>
-            <text x="642" y="202" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="600" fill="{txt}">спай</text>
-
-            <text x="380" y="138" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="16" font-weight="800" fill="{txt}">Магнитная стрелка компаса</text>
-            <circle cx="380" cy="196" r="46" fill="{compass_bg}" stroke="{node_stroke}" stroke-width="2.4"/>
-            <polygon points="380,154 391,196 369,196" fill="#dc2626"/>
-            <polygon points="380,238 391,196 369,196" fill="#2563eb"/>
-            <circle cx="380" cy="196" r="5" fill="{txt}"/>
-
-            <text x="380" y="328" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="18" font-weight="700" fill="{bi}">Висмут</text>
-
-            <polygon points="186,348 200,308 214,348" fill="#f59e0b" opacity="0.9"/>
-            <polygon points="192,348 206,312 220,348" fill="#ef4444" opacity="0.78"/>
-            <text x="200" y="374" text-anchor="middle" font-family="Segoe UI, Roboto, sans-serif" font-size="15" font-weight="700" fill="{cu}">Нагрев одного спая</text>
-        </svg>
-    </figure>
-    """
-    st.markdown(svg_html, unsafe_allow_html=True)
+    svg_raw = (
+        f'<svg viewBox="0 0 760 395" width="760" height="395" xmlns="http://www.w3.org/2000/svg">'
+        f'<rect x="0" y="0" width="760" height="395" rx="10" fill="{bg}"/>'
+        f'<text x="380" y="34" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="800" fill="{txt}">Опыт Томаса Зеебека (1821–1823 гг.)</text>'
+        f'<text x="380" y="66" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="{cu}">Медь</text>'
+        f'<polyline points="200,290 200,90 560,90" fill="none" stroke="{cu}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<polyline points="560,90 560,290 200,290" fill="none" stroke="{bi}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>'
+        f'<circle cx="200" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>'
+        f'<circle cx="560" cy="115" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>'
+        f'<circle cx="200" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>'
+        f'<circle cx="560" cy="272" r="11" fill="{node_fill}" stroke="{node_stroke}" stroke-width="2.2"/>'
+        f'<text x="108" y="182" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="{txt}">Замкнутая</text>'
+        f'<text x="108" y="202" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="{txt}">цепь</text>'
+        f'<text x="642" y="182" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="{txt}">Второй</text>'
+        f'<text x="642" y="202" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="{txt}">спай</text>'
+        f'<text x="380" y="138" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="{txt}">Магнитная стрелка компаса</text>'
+        f'<circle cx="380" cy="196" r="46" fill="{compass_bg}" stroke="{node_stroke}" stroke-width="2.4"/>'
+        f'<polygon points="380,154 391,196 369,196" fill="#dc2626"/>'
+        f'<polygon points="380,238 391,196 369,196" fill="#2563eb"/>'
+        f'<circle cx="380" cy="196" r="5" fill="{txt}"/>'
+        f'<text x="380" y="328" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="700" fill="{bi}">Висмут</text>'
+        f'<polygon points="186,348 200,308 214,348" fill="#f59e0b" opacity="0.9"/>'
+        f'<polygon points="192,348 206,312 220,348" fill="#ef4444" opacity="0.78"/>'
+        f'<text x="200" y="376" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="{cu}">Нагрев одного спая</text>'
+        f'</svg>'
+    )
+    svg_b64 = base64.b64encode(svg_raw.encode("utf-8")).decode("ascii")
+    st.markdown(
+        f'<figure class="kip-theory-figure"><img src="data:image/svg+xml;base64,{svg_b64}" alt="Опыт Томаса Зеебека (1821–1823 гг.)" /></figure>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_theory_image(rel_path: str, caption: str) -> None:
@@ -6518,12 +6521,10 @@ def render_theory_image(rel_path: str, caption: str) -> None:
         img_bytes = found_path.read_bytes()
         b64_encoded = base64.b64encode(img_bytes).decode("utf-8")
         st.markdown(
-            f"""
-            <figure class="kip-theory-figure">
-                <img src="data:image/png;base64,{b64_encoded}" alt="{safe_caption}" />
-                <figcaption class="kip-theory-figcaption">{safe_caption}</figcaption>
-            </figure>
-            """,
+            f'<figure class="kip-theory-figure">'
+            f'<img src="data:image/png;base64,{b64_encoded}" alt="{safe_caption}" />'
+            f'<figcaption class="kip-theory-figcaption">{safe_caption}</figcaption>'
+            f'</figure>',
             unsafe_allow_html=True
         )
     else:
@@ -6606,7 +6607,6 @@ def render_stage_1() -> None:
         "- **1886 год:** А. Л. Ле Шателье предложил термопару платина–платинородий.\n"
         "- **1930-е годы:** школа А. Ф. Иоффе показала перспективность полупроводников для термоэлектрических генераторов и холодильников.\n\n"
         "**Главная мысль этапа:** эффект Зеебека был обнаружен по магнитному действию тока, возникающего в цепи при разности температур спаев. Позднее явление стало основой практических температурных измерений.\n\n"
-        "*Материал по реферату: введение и глава 1, страницы 1–4.*"
     )
 
 
@@ -6673,7 +6673,6 @@ def render_stage_2() -> None:
         "- у полупроводников — сотни мкВ/К;\n"
         "- для обычных материалов при комнатной температуре приводится широкий примерный интервал от −100 до +1000 мкВ/К.\n\n"
         "**Главная мысль этапа:** термо-ЭДС возникает из-за температурного движения носителей заряда и зависит от разности температур, а также от свойств материалов проводников.\n\n"
-        "*Материал по реферату: глава 2.1, страницы 5–6.*"
     )
 
 
@@ -6734,7 +6733,6 @@ def render_stage_3() -> None:
         "**Главная мысль этапа:** эффект Зеебека связан с возникновением электрического сигнала из-за разности "
         "температур, эффект Пельтье — с выделением или поглощением тепловой мощности при прохождении тока через контакт, "
         "эффект Томсона — с тепловой мощностью тока в однородном проводнике при градиенте температуры.\n\n"
-        "*Материал по реферату: глава 2.2, страницы 6–7.*"
     )
 
 
@@ -6782,7 +6780,6 @@ def render_stage_4() -> None:
         "между $T_1$ и $T_2$, а также между $T_2$ и $T_3$.\n\n"
         "**Главная мысль этапа:** термопара преобразует температурную разность в небольшую термо-ЭДС. Для "
         "определения температуры учитывают характеристику конкретного типа термопары и температуру свободных концов.\n\n"
-        "*Материал по реферату: глава 3.1–3.2, страницы 7–8.*"
     )
 
 
@@ -6915,7 +6912,6 @@ def render_stage_5() -> None:
     st.markdown(
         "**Главная мысль этапа:** выбор термопары определяется необходимым диапазоном температур, "
         "чувствительностью, стабильностью и условиями эксплуатации.\n\n"
-        "*Материал по реферату: глава 3.3 и глава 4, страницы 8–13.*"
     )
 
 
@@ -7026,7 +7022,6 @@ def render_stage_6() -> None:
         "Различные материалы термоэлектродов позволяют применять термопары в разных температурных диапазонах и условиях.\n\n"
         "**Главная мысль этапа:** эффект Зеебека связывает разность температур с электрическим сигналом; "
         "термопара использует это явление для измерения температуры в технике и промышленности.\n\n"
-        "*Материал по реферату: глава 5 и заключение, страницы 14–16.*"
     )
 
 
@@ -10762,9 +10757,10 @@ def render_thermocouple_selector() -> None:
                 ):
                     _apply_industrial_scenario_to_state(sc)
                     st.rerun()
+                svg_b64_sc = base64.b64encode(svg_markup.encode("utf-8")).decode("ascii")
                 st.markdown(
                     f'<div class="kip-scenario-img-box">'
-                    f'{svg_markup}'
+                    f'<img src="data:image/svg+xml;base64,{svg_b64_sc}" alt="{html.escape(sc["title"])}" />'
                     f'<div class="kip-scenario-img-cap">Схема установки: {html.escape(sc["title"])}</div>'
                     f'</div>',
                     unsafe_allow_html=True,
