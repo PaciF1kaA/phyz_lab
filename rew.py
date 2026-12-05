@@ -2106,15 +2106,53 @@ def evaluate_circuit_physics(
     }
 
 
+def _lerp_rgb(c1: tuple[int, int, int], c2: tuple[int, int, int], frac: float) -> tuple[int, int, int]:
+    """Линейно интерполирует RGB-цвет между двумя опорными точками."""
+    f = float(np.clip(frac, 0.0, 1.0))
+    return (
+        int(round(c1[0] + (c2[0] - c1[0]) * f)),
+        int(round(c1[1] + (c2[1] - c1[1]) * f)),
+        int(round(c1[2] + (c2[2] - c1[2]) * f)),
+    )
+
+
 def hot_junction_rgb(temp_c: float) -> tuple[str, str, float]:
-    """Преобразует температуру горячего спая T_hot в цвет свечения (красный/оранжевый/желтый)."""
-    norm = float(np.clip((temp_c + 200.0) / 1400.0, 0.0, 1.0))
-    r = int(180 + 75 * norm)
-    g = int(35 + 145 * (norm ** 1.4))
-    b = int(20 + 20 * norm)
+    """
+    Преобразует температуру рабочего спая T_раб в наглядный цвет свечения:
+    - отрицательные температуры (< 0 °C): глубокий криогенный синий → ледяной голубой;
+    - 0…60 °C: ледяная бирюза → комнатный зелёный → тёплый янтарный;
+    - 60…1350 °C: оранжевый → ярко-красный → жёлто-белое каление.
+    """
+    stops = [
+        (-210.0, (29, 78, 216)),    # криогенный синий
+        (-100.0, (2, 132, 199)),    # холодный сине-голубой
+        (-10.0,  (56, 189, 248)),   # ледяной голубой
+        (0.0,    (34, 211, 238)),   # 0 °C (ледяная бирюза)
+        (25.0,   (34, 197, 94)),    # комнатная температура
+        (80.0,   (234, 179, 8)),    # слабый нагрев (янтарный)
+        (300.0,  (249, 115, 22)),   # умеренный нагрев (оранжевый)
+        (600.0,  (239, 68, 68)),    # сильный нагрев (красный)
+        (950.0,  (255, 140, 20)),   # яркое каление
+        (1350.0, (255, 238, 130)),  # жёлто-белое каление
+    ]
+    t = float(temp_c)
+    if t <= stops[0][0]:
+        r, g, b = stops[0][1]
+    elif t >= stops[-1][0]:
+        r, g, b = stops[-1][1]
+    else:
+        r, g, b = stops[-1][1]
+        for (t0, c0), (t1, c1) in zip(stops[:-1], stops[1:]):
+            if t0 <= t <= t1:
+                r, g, b = _lerp_rgb(c0, c1, (t - t0) / max(t1 - t0, 1e-6))
+                break
+
     hex_col = f"0x{r:02x}{g:02x}{b:02x}"
-    emissive = f"0x{int(r * 0.9):02x}{int(g * 0.6):02x}00"
-    intensity = float(0.35 + 1.15 * norm)
+    emissive = f"0x{int(r * 0.85):02x}{int(g * 0.85):02x}{int(b * 0.85):02x}"
+    if t < 0.0:
+        intensity = float(0.55 + 0.55 * np.clip((-t) / 210.0, 0.0, 1.0))
+    else:
+        intensity = float(0.35 + 1.05 * np.clip(t / 1200.0, 0.0, 1.0))
     return hex_col, emissive, intensity
 
 
@@ -2402,7 +2440,7 @@ def render_3d_stand1_gradient(
     <body>
         <div id="bottom-overlay">
             <div id="legend">
-                🔴 Внизу: Горячий спай (T_hot) &nbsp;|&nbsp; 🔵 Вверху: Холодный спай (T_cold)
+                <span style="color:{hot_css};font-weight:bold;">●</span> Внизу: Рабочий спай (T_раб = {t_hot:+.0f} °C) &nbsp;|&nbsp; <span style="color:{cold_css};font-weight:bold;">●</span> Вверху: Холодный спай (T_cold = {t_cold:+.0f} °C)
             </div>
             <div id="hint">🖱️ ЛКМ: вращать 3D | Колесо: масштаб | ПКМ: панорама</div>
         </div>
@@ -2423,7 +2461,7 @@ def render_3d_stand1_gradient(
                 {"<rect x='115' y='165' width='35' height='22' fill='" + svg_mask_bg + "'/><circle cx='132' cy='176' r='10' fill='none' stroke='#dc2626' stroke-width='2' stroke-dasharray='3,3'/><text x='70' y='180' fill='#dc2626' font-size='11' font-weight='bold'>Обрыв I=0</text>" if is_open else ""}
                 {"<line x1='128' y1='185' x2='192' y2='185' stroke='#dc2626' stroke-width='6'/><text x='235' y='189' fill='#dc2626' font-size='11' font-weight='bold'>КЗ (" + kz_label + ")</text>" if is_short else ""}
                 <circle cx="160" cy="295" r="20" fill="{hot_css}" stroke="{svg_stroke_css}" stroke-width="1.5"/>
-                <text x="160" y="335" fill="{hot_badge_css}" font-size="12" font-weight="bold" text-anchor="middle">Горячий спай ({t_hot:.0f} °C)</text>
+                <text x="160" y="335" fill="{hot_css}" font-size="12" font-weight="bold" text-anchor="middle">Рабочий спай ({t_hot:.0f} °C)</text>
             </svg>
         </div>
 
@@ -2700,12 +2738,14 @@ def render_3d_stand2_pair(
     u_meter_mv: float | None,
     u_meter_str: str,
     fault_state: str,
+    t_hot: float = 520.0,
+    t_cold: float = 20.0,
     theme_mode: str = "Светлая (дневная)"
 ) -> str:
     """
-    3D-модель для Стенда №2: два разнородных металла (ветви А и B) соединены в горячем спае,
+    3D-модель для Стенда №2: два разнородных металла (ветви А и B) соединены в рабочем спае,
     а их свободные концы подключены к клеммам вольтметра с аналоговой шкалой и стрелкой.
-    При недоступности Three.js / OrbitControls / WebGL автоматически переключается на 2D SVG.
+    Цвет рабочего спая динамически зависит от температуры T_раб (синий/ледяной при T < 0 °C).
     """
     is_light = (theme_mode == "Светлая (дневная)")
     border_col = ("#b91c1c" if is_light else "#ff2a2a") if fault_state != "Норма" else ("#15803d" if is_light else "#80ed99")
@@ -2723,6 +2763,8 @@ def render_3d_stand2_pair(
     is_short = "Паразитный" in fault_state
     col1_css = "#" + col1_hex[2:]
     col2_css = "#" + col2_hex[2:]
+    work_hex, work_emissive, work_int = hot_junction_rgb(t_hot)
+    work_css = "#" + work_hex[2:]
     meter_val = 0.0 if u_meter_mv is None else u_meter_mv
     needle_angle = float(np.clip((meter_val / 50.0) * 0.9, -1.1, 1.1))
     three_scripts = get_threejs_script_tags()
@@ -2768,7 +2810,7 @@ def render_3d_stand2_pair(
     <body>
         <div id="bottom-overlay">
             <div id="legend">
-                🎛️ Вверху: Вольтметр &nbsp;|&nbsp; <span style="color:{col1_css};font-weight:bold;">■ Металл А</span> &nbsp;|&nbsp; <span style="color:{col2_css};font-weight:bold;">■ Металл В</span> &nbsp;|&nbsp; 🔴 Спай
+                🎛️ Вверху: Вольтметр &nbsp;|&nbsp; <span style="color:{col1_css};font-weight:bold;">■ Металл А</span> &nbsp;|&nbsp; <span style="color:{col2_css};font-weight:bold;">■ Металл В</span> &nbsp;|&nbsp; <span style="color:{work_css};font-weight:bold;">● Рабочий спай ({t_hot:+.0f} °C)</span>
             </div>
             <div id="hint">🖱️ ЛКМ: вращать 3D | Колесо: масштаб | ПКМ: панорама</div>
         </div>
@@ -2785,7 +2827,7 @@ def render_3d_stand2_pair(
                 <text x="262" y="205" fill="{col2_css}" font-size="11" font-weight="bold" text-anchor="middle">Металл В</text>
                 {"<rect x='115' y='180' width='35' height='22' fill='" + svg_mask_bg + "'/><text x='65' y='195' fill='#dc2626' font-size='11' font-weight='bold'>Обрыв I=0</text>" if is_open else ""}
                 {"<line x1='130' y1='200' x2='190' y2='200' stroke='#dc2626' stroke-width='6'/><text x='232' y='204' fill='#dc2626' font-size='11' font-weight='bold'>КЗ</text>" if is_short else ""}
-                <circle cx="160" cy="295" r="18" fill="#ff5400" stroke="{svg_stroke_css}" stroke-width="1.5"/>
+                <circle cx="160" cy="295" r="18" fill="{work_css}" stroke="{svg_stroke_css}" stroke-width="1.5"/>
             </svg>
         </div>
 
@@ -2929,9 +2971,13 @@ def render_3d_stand2_pair(
                     wire2.rotation.z = -0.27;
                     group.add(wire2);
 
-                    // Спай двух металлов
+                    // Рабочий спай двух металлов (цвет зависит от T_раб, включая отрицательные температуры)
+                    const workLight = new THREE.PointLight({work_emissive}, {work_int * 1.5}, 5);
+                    workLight.position.set(0, -1.92, 0.65);
+                    scene.add(workLight);
+
                     const hotMat = new THREE.MeshStandardMaterial({{
-                        color: 0xff5400, emissive: 0xff2a00, emissiveIntensity: 0.95, roughness: 0.2
+                        color: {work_hex}, emissive: {work_emissive}, emissiveIntensity: {work_int}, roughness: 0.22
                     }});
                     const hotJunction = new THREE.Mesh(new THREE.SphereGeometry(0.33, 32, 24), hotMat);
                     hotJunction.position.set(0, -1.92, 0.06);
@@ -3341,8 +3387,10 @@ def build_seebeck_1821_interactive_html(theme_mode: str = "Светлая (дн�
 def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (дневная)") -> str:
     """
     Интерактивный симулятор микрофизики для Этапа 2 теории:
-    Вкладка 1 — диффузия носителей заряда (электроны / дырки / компенсация в свинце) и встречное поле E_T;
-    Вкладка 2 — контакт двух металлов, потенциальные ямы, выравнивание уровня Ферми E_F и внешняя КРП.
+    Вкладка 1 — динамическое движение носителей заряда через границу раздела фаз и встречное поле E_T
+                (p-полупроводник и Свинец Pb; без символов +/− по краям);
+    Вкладка 2 — контакт двух металлов, потенциальные ямы с осями измерений (E, эВ и x),
+                выравнивание уровня Ферми E_F и внешняя КРП.
     """
     tk = _get_widget_theme_tokens(theme_mode)
     active_fg = "#ffffff" if tk["is_light"] else "#0b111a"
@@ -3378,7 +3426,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                 background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
                 border-radius: 8px; padding: 8px 10px;
             }}
-            .chip-row {{ display: flex; flex-wrap: wrap; gap: 6px; }}
+            .chip-row {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }}
             .chip {{
                 padding: 5px 10px; border-radius: 7px; border: 1px solid {tk["border_soft"]};
                 background: {tk["bg"]}; color: {tk["text"]}; font-size: 11.5px; font-weight: 700; cursor: pointer;
@@ -3387,13 +3435,17 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                 background: {tk["accent"]}; border-color: {tk["accent"]};
                 color: {active_fg};
             }}
-            .slider-wrap {{ min-width: 210px; flex: 1; max-width: 310px; }}
+            .slider-wrap {{ min-width: 205px; flex: 1; max-width: 310px; }}
             .slider-wrap label {{
                 display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 3px;
             }}
             input[type="range"] {{ width: 100%; accent-color: {tk["accent"]}; cursor: pointer; }}
-            canvas {{
-                width: 100%; height: 220px; display: block;
+            canvas#cvDiff {{
+                width: 100%; height: 235px; display: block;
+                background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
+            }}
+            canvas#cvFermi {{
+                width: 100%; height: 265px; display: block;
                 background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
             }}
             .note {{
@@ -3411,16 +3463,16 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
         <div id="panelDiff" class="panel active">
             <div class="bar">
                 <div class="chip-row">
-                    <button type="button" class="chip active" data-mode="e">Металл / n-тип (e⁻, α &lt; 0)</button>
-                    <button type="button" class="chip" data-mode="h">p-полупроводник (p⁺, α &gt; 0)</button>
+                    <button type="button" class="chip active" data-mode="h">p-полупроводник (p⁺, α &gt; 0)</button>
                     <button type="button" class="chip" data-mode="pb">Свинец Pb (компенсация, α ≈ 0)</button>
+                    <button type="button" class="chip" id="toggleAnimBtn">⏸ Пауза</button>
                 </div>
                 <div class="slider-wrap">
                     <label><span>Перепад ΔT = T₁ − T₂:</span><span id="diffDtLbl" style="color:{tk["hot"]}">+160 °C</span></label>
                     <input id="diffDtRng" type="range" min="-250" max="350" step="10" value="160"/>
                 </div>
             </div>
-            <canvas id="cvDiff" width="700" height="220"></canvas>
+            <canvas id="cvDiff" width="700" height="235"></canvas>
             <div id="diffNote" class="note"></div>
         </div>
 
@@ -3443,13 +3495,12 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     <input id="a2Rng" type="range" min="2.2" max="5.8" step="0.05" value="5.1"/>
                 </div>
             </div>
-            <canvas id="cvFermi" width="700" height="220"></canvas>
+            <canvas id="cvFermi" width="700" height="265"></canvas>
             <div id="fermiNote" class="note"></div>
         </div>
 
         <script>
             (function() {{
-                const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
                 const tabDiffBtn = document.getElementById("tabDiffBtn");
                 const tabFermiBtn = document.getElementById("tabFermiBtn");
                 const panelDiff = document.getElementById("panelDiff");
@@ -3465,13 +3516,19 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     drawFermi();
                 }};
 
-                let carrierMode = "e";
-                document.querySelectorAll("#panelDiff .chip").forEach(btn => {{
+                let carrierMode = "h";
+                let isPlaying = true;
+                const toggleAnimBtn = document.getElementById("toggleAnimBtn");
+                toggleAnimBtn.onclick = () => {{
+                    isPlaying = !isPlaying;
+                    toggleAnimBtn.textContent = isPlaying ? "⏸ Пауза" : "▶ Старт";
+                }};
+
+                document.querySelectorAll("#panelDiff .chip[data-mode]").forEach(btn => {{
                     btn.onclick = () => {{
-                        document.querySelectorAll("#panelDiff .chip").forEach(b => b.classList.remove("active"));
+                        document.querySelectorAll("#panelDiff .chip[data-mode]").forEach(b => b.classList.remove("active"));
                         btn.classList.add("active");
                         carrierMode = btn.dataset.mode;
-                        if (reduced) drawDiff();
                     }};
                 }});
                 const diffRng = document.getElementById("diffDtRng");
@@ -3479,17 +3536,24 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                 const diffNote = document.getElementById("diffNote");
                 const cvDiff = document.getElementById("cvDiff");
 
-                const pts = Array.from({{length: 38}}, (_, i) => ({{
-                    x: 0.06 + (i * 0.073) % 0.88,
-                    y: 0.16 + ((i * 0.19) % 0.68),
-                    vx: ((i % 5) - 2) * 0.0012,
+                const pts = Array.from({{length: 36}}, (_, i) => ({{
+                    x: 0.05 + ((i * 0.079) % 0.90),
+                    y: 0.14 + ((i * 0.23) % 0.72),
+                    vx: (Math.sin(i * 2.1) * 0.0024),
+                    vy: (Math.cos(i * 1.7) * 0.0042),
+                    ph: i * 0.65,
                     kind: i % 2 === 0 ? "e" : "h"
                 }}));
 
-                function drawDiff() {{
+                let lastTs = 0;
+                function drawDiff(ts) {{
+                    const dtSec = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+                    lastTs = ts || 0;
+                    const stepScale = dtSec * 60;
+
                     const rect = cvDiff.getBoundingClientRect();
                     const w = Math.max(280, rect.width || 700);
-                    const h = 220;
+                    const h = 235;
                     const dpr = window.devicePixelRatio || 1;
                     if (cvDiff.width !== Math.round(w * dpr) || cvDiff.height !== Math.round(h * dpr)) {{
                         cvDiff.width = Math.round(w * dpr);
@@ -3503,37 +3567,81 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     diffLbl.textContent = (dt > 0 ? "+" : "") + dt + " °C";
                     diffLbl.style.color = dt > 0 ? "{tk["hot"]}" : (dt < 0 ? "{tk["cold"]}" : "{tk["muted"]}");
 
-                    const padX = 34, boxY = 38, boxW = w - padX * 2, boxH = 126;
-                    const grad = ctx.createLinearGradient(padX, 0, padX + boxW, 0);
-                    const str = Math.min(0.36, Math.abs(dt) / 900 + 0.08);
-                    if (dt >= 0) {{
-                        grad.addColorStop(0, `rgba(234, 88, 12, ${{str}})`);
-                        grad.addColorStop(1, `rgba(2, 132, 199, ${{str}})`);
+                    const padX = 26, boxY = 42, boxW = w - padX * 2, boxH = 128;
+                    const midX = padX + boxW / 2;
+
+                    // Левая и правая фазы с раздельной заливкой и температурным оттенком
+                    const str = Math.min(0.30, Math.abs(dt) / 950 + 0.09);
+                    const leftWarm = dt >= 0;
+                    const gradL = ctx.createLinearGradient(padX, 0, midX, 0);
+                    const gradR = ctx.createLinearGradient(midX, 0, padX + boxW, 0);
+                    if (leftWarm) {{
+                        gradL.addColorStop(0, `rgba(234, 88, 12, ${{str + 0.06}})`);
+                        gradL.addColorStop(1, `rgba(234, 88, 12, 0.09)`);
+                        gradR.addColorStop(0, `rgba(2, 132, 199, 0.09)`);
+                        gradR.addColorStop(1, `rgba(2, 132, 199, ${{str + 0.06}})`);
                     }} else {{
-                        grad.addColorStop(0, `rgba(2, 132, 199, ${{str}})`);
-                        grad.addColorStop(1, `rgba(234, 88, 12, ${{str}})`);
+                        gradL.addColorStop(0, `rgba(2, 132, 199, ${{str + 0.06}})`);
+                        gradL.addColorStop(1, `rgba(2, 132, 199, 0.09)`);
+                        gradR.addColorStop(0, `rgba(234, 88, 12, 0.09)`);
+                        gradR.addColorStop(1, `rgba(234, 88, 12, ${{str + 0.06}})`);
                     }}
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(padX, boxY, boxW, boxH);
+                    ctx.fillStyle = gradL;
+                    ctx.fillRect(padX, boxY, boxW / 2, boxH);
+                    ctx.fillStyle = gradR;
+                    ctx.fillRect(midX, boxY, boxW / 2, boxH);
+
+                    // Переходная полоса границы раздела фаз
+                    ctx.fillStyle = "{tk["accent"]}";
+                    ctx.globalAlpha = 0.10;
+                    ctx.fillRect(midX - 6, boxY, 12, boxH);
+                    ctx.globalAlpha = 1.0;
+
                     ctx.strokeStyle = "{tk["border"]}";
                     ctx.lineWidth = 1.6;
                     ctx.strokeRect(padX, boxY, boxW, boxH);
 
-                    ctx.font = "bold 12px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillStyle = dt >= 0 ? "{tk["hot"]}" : "{tk["cold"]}";
-                    ctx.fillText(dt >= 0 ? "Левый торец (горячий T₁)" : "Левый торец (холодный T₁)", padX, 25);
-                    ctx.textAlign = "right";
-                    ctx.fillStyle = dt >= 0 ? "{tk["cold"]}" : "{tk["hot"]}";
-                    ctx.fillText(dt >= 0 ? "Правый торец (холодный T₂)" : "Правый торец (горячий T₂)", padX + boxW, 25);
+                    // Вертикальная штриховая линия раздела фаз
+                    ctx.save();
+                    ctx.setLineDash([6, 4]);
+                    ctx.strokeStyle = "{tk["text"]}";
+                    ctx.lineWidth = 2.0;
+                    ctx.beginPath();
+                    ctx.moveTo(midX, boxY - 6);
+                    ctx.lineTo(midX, boxY + boxH + 6);
+                    ctx.stroke();
+                    ctx.restore();
 
-                    const drift = (dt / 350) * 0.0045;
+                    // Заголовки фаз и границы раздела фаз
+                    ctx.font = "bold 11.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
+                    ctx.fillText(leftWarm ? "Фаза I (T₁ > T₂)" : "Фаза I (T₁ < T₂)", padX, 24);
+                    ctx.textAlign = "right";
+                    ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
+                    ctx.fillText(leftWarm ? "Фаза II (T₂ < T₁)" : "Фаза II (T₂ > T₁)", padX + boxW, 24);
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText("Граница раздела фаз", midX, 24);
+
+                    // Живое тепловое движение + направленная диффузия через границу раздела фаз
+                    const drift = (dt / 350) * 0.0052;
                     pts.forEach(p => {{
                         const isHole = (carrierMode === "h") || (carrierMode === "pb" && p.kind === "h");
-                        if (!reduced) {{
-                            p.x += p.vx + drift;
+                        if (isPlaying) {{
+                            // Тепловая подвижность выше на более нагретой стороне
+                            const localWarm = leftWarm ? (1.0 - p.x) : p.x;
+                            const thermalBoost = 0.55 + localWarm * 1.15;
+                            p.ph += 0.06 * thermalBoost * stepScale;
+                            const jitterX = Math.sin(p.ph) * 0.0014 * thermalBoost;
+                            const jitterY = Math.cos(p.ph * 1.15) * 0.0038 * thermalBoost;
+                            p.x += (p.vx * thermalBoost + jitterX + drift) * stepScale;
+                            p.y += (p.vy * thermalBoost + jitterY) * stepScale;
+
                             if (p.x > 0.96) p.x = 0.04;
                             if (p.x < 0.04) p.x = 0.96;
+                            if (p.y > 0.90) {{ p.y = 0.90; p.vy = -Math.abs(p.vy); }}
+                            if (p.y < 0.10) {{ p.y = 0.10; p.vy = Math.abs(p.vy); }}
                         }}
                         const px = padX + 10 + p.x * (boxW - 20);
                         const py = boxY + 12 + p.y * (boxH - 24);
@@ -3547,52 +3655,49 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                         ctx.fillText(isHole ? "+" : "−", px, py + 3.5);
                     }});
 
-                    if (Math.abs(dt) >= 15) {{
-                        ctx.font = "bold 17px sans-serif";
+                    // Стрелка встречного поля E_T (без символов + и − на краях области)
+                    if (Math.abs(dt) >= 15 && carrierMode !== "pb") {{
+                        const fieldRight = (dt < 0);
+                        const ay = boxY + boxH + 26;
+                        ctx.strokeStyle = "{tk["accent"]}";
+                        ctx.lineWidth = 2.2;
+                        ctx.beginPath();
+                        ctx.moveTo(w / 2 - 62, ay);
+                        ctx.lineTo(w / 2 + 62, ay);
+                        ctx.stroke();
+                        const tipX = fieldRight ? (w / 2 + 62) : (w / 2 - 62);
+                        const sgn = fieldRight ? -1 : 1;
+                        ctx.beginPath();
+                        ctx.moveTo(tipX, ay);
+                        ctx.lineTo(tipX + sgn * 9, ay - 5);
+                        ctx.lineTo(tipX + sgn * 9, ay + 5);
+                        ctx.closePath();
+                        ctx.fillStyle = "{tk["accent"]}";
+                        ctx.fill();
+                        ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
-                        if (carrierMode === "pb") {{
-                            ctx.fillStyle = "{tk["ok"]}";
-                            ctx.fillText("0", padX + 22, boxY + boxH / 2 + 6);
-                            ctx.fillText("0", padX + boxW - 22, boxY + boxH / 2 + 6);
-                        }} else {{
-                            const leftPlus = (carrierMode === "e" && dt > 0) || (carrierMode === "h" && dt < 0);
-                            ctx.fillStyle = leftPlus ? "#dc2626" : "#0284c7";
-                            ctx.fillText(leftPlus ? "+ +" : "− −", padX + 26, boxY + boxH / 2 + 6);
-                            ctx.fillStyle = leftPlus ? "#0284c7" : "#dc2626";
-                            ctx.fillText(leftPlus ? "− −" : "+ +", padX + boxW - 26, boxY + boxH / 2 + 6);
-
-                            const ay = boxY + boxH + 24;
-                            ctx.strokeStyle = "{tk["accent"]}";
-                            ctx.lineWidth = 2.2;
-                            ctx.beginPath();
-                            ctx.moveTo(w / 2 - 58, ay);
-                            ctx.lineTo(w / 2 + 58, ay);
-                            ctx.stroke();
-                            const tipX = leftPlus ? (w / 2 + 58) : (w / 2 - 58);
-                            const sgn = leftPlus ? -1 : 1;
-                            ctx.beginPath();
-                            ctx.moveTo(tipX, ay);
-                            ctx.lineTo(tipX + sgn * 9, ay - 5);
-                            ctx.lineTo(tipX + sgn * 9, ay + 5);
-                            ctx.closePath();
-                            ctx.fillStyle = "{tk["accent"]}";
-                            ctx.fill();
-                            ctx.font = "bold 11.5px sans-serif";
-                            ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, ay + 18);
-                        }}
+                        ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, ay + 19);
+                    }} else if (carrierMode === "pb") {{
+                        ctx.font = "bold 11.5px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["ok"]}";
+                        ctx.fillText("Взаимная компенсация потоков e⁻ и p⁺ через границу раздела фаз (E_T ≈ 0)", w / 2, boxY + boxH + 34);
+                    }} else {{
+                        ctx.font = "bold 11.5px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Тепловое равновесие (ΔT ≈ 0): направленный дрейф отсутствует", w / 2, boxY + boxH + 34);
                     }}
 
                     if (Math.abs(dt) < 15) {{
-                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> тепловое движение хаотично в обе стороны, заряд на концах не накапливается и термо-ЭДС равна нулю.";
-                    }} else if (carrierMode === "e") {{
-                        diffNote.innerHTML = "<strong>Электронная проводимость (α &lt; 0):</strong> горячие электроны диффундируют к холодному концу, заряжая его отрицательно (−), а горячий конец остаётся положительным (+).";
+                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> тепловое движение хаотично по обе стороны границы раздела фаз, направленная диффузия и термо-ЭДС равны нулю.";
                     }} else if (carrierMode === "h") {{
-                        diffNote.innerHTML = "<strong>Дырочная проводимость (α &gt; 0):</strong> положительные носители (дырки) смещаются к холодному концу, формируя на нём положительный потенциал (+).";
+                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> носители заряда p⁺ активнее движутся в более нагретой фазе и диффундируют через границу раздела фаз в холодную область, формируя встречное поле E_T.";
                     }} else {{
-                        diffNote.innerHTML = "<strong>Компенсация (эталонный свинец Pb):</strong> вклады противоположных носителей взаимно компенсируются — суммарная разность потенциалов близка к нулю.";
+                        diffNote.innerHTML = "<strong>Компенсация (эталонный свинец Pb, α ≈ 0):</strong> потоки противоположных носителей через границу раздела фаз взаимно компенсируются — суммарная термо-ЭДС близка к нулю.";
                     }}
 
-                    if (!reduced) requestAnimationFrame(drawDiff);
+                    requestAnimationFrame(drawDiff);
                 }}
 
                 const a1Rng = document.getElementById("a1Rng");
@@ -3615,8 +3720,8 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
 
                 function drawFermi() {{
                     const rect = cvFermi.getBoundingClientRect();
-                    const w = Math.max(280, rect.width || 700);
-                    const h = 220;
+                    const w = Math.max(300, rect.width || 700);
+                    const h = 265;
                     const dpr = window.devicePixelRatio || 1;
                     cvFermi.width = Math.round(w * dpr);
                     cvFermi.height = Math.round(h * dpr);
@@ -3630,59 +3735,172 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     a2Lbl.textContent = a2.toFixed(2) + " эВ";
                     const krp = a2 - a1;
 
-                    const mid = w / 2;
-                    const wellW = Math.min(200, w * 0.34);
-                    const fermiY = 148;
-                    const botY = 198;
-                    const top1Y = fermiY - a1 * 18;
-                    const top2Y = fermiY - a2 * 18;
+                    // Координатная система с осями E (эВ) и x (граница контакта)
+                    const axisX = 68;
+                    const rightLim = w - 26;
+                    const axisTopY = 22;
+                    const axisBotY = 224;
+                    const fermiY = 176;
+                    const scaleEv = 22; // пикселей на 1 эВ
 
-                    ctx.fillStyle = "rgba(3, 105, 161, 0.16)";
+                    const plotCenterX = axisX + (rightLim - axisX) * 0.50;
+                    const wellW = Math.min(185, (rightLim - axisX) * 0.38);
+                    const xL = plotCenterX - wellW;
+                    const xM = plotCenterX;
+                    const xR = plotCenterX + wellW;
+                    const top1Y = fermiY - a1 * scaleEv;
+                    const top2Y = fermiY - a2 * scaleEv;
+
+                    // Горизонтальная сетка по оси энергии E (эВ)
+                    ctx.font = "11px sans-serif";
+                    for (let ev = -2; ev <= 6; ev += 1) {{
+                        const gy = fermiY - ev * scaleEv;
+                        if (gy < axisTopY + 8 || gy > axisBotY - 2) continue;
+                        ctx.strokeStyle = "{tk["border_soft"]}";
+                        ctx.lineWidth = 0.8;
+                        ctx.beginPath();
+                        ctx.moveTo(axisX, gy);
+                        ctx.lineTo(rightLim - 8, gy);
+                        ctx.stroke();
+
+                        ctx.strokeStyle = "{tk["text"]}";
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.moveTo(axisX - 5, gy);
+                        ctx.lineTo(axisX, gy);
+                        ctx.stroke();
+
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.textAlign = "right";
+                        ctx.fillText((ev > 0 ? "+" : "") + ev, axisX - 8, gy + 3.5);
+                    }}
+
+                    // Потенциальная яма Металла А
+                    ctx.fillStyle = "rgba(3, 105, 161, 0.14)";
                     ctx.strokeStyle = "{tk["accent"]}";
                     ctx.lineWidth = 2;
-                    ctx.fillRect(mid - wellW, top1Y, wellW, botY - top1Y);
-                    ctx.strokeRect(mid - wellW, top1Y, wellW, botY - top1Y);
+                    ctx.fillRect(xL, top1Y, wellW, axisBotY - top1Y);
+                    ctx.strokeRect(xL, top1Y, wellW, axisBotY - top1Y);
                     ctx.fillStyle = "rgba(3, 105, 161, 0.28)";
-                    ctx.fillRect(mid - wellW, fermiY, wellW, botY - fermiY);
+                    ctx.fillRect(xL, fermiY, wellW, axisBotY - fermiY);
 
-                    ctx.fillStyle = "rgba(234, 88, 12, 0.16)";
+                    // Потенциальная яма Металла В
+                    ctx.fillStyle = "rgba(234, 88, 12, 0.14)";
                     ctx.strokeStyle = "{tk["hot"]}";
-                    ctx.fillRect(mid, top2Y, wellW, botY - top2Y);
-                    ctx.strokeRect(mid, top2Y, wellW, botY - top2Y);
+                    ctx.fillRect(xM, top2Y, wellW, axisBotY - top2Y);
+                    ctx.strokeRect(xM, top2Y, wellW, axisBotY - top2Y);
                     ctx.fillStyle = "rgba(234, 88, 12, 0.28)";
-                    ctx.fillRect(mid, fermiY, wellW, botY - fermiY);
+                    ctx.fillRect(xM, fermiY, wellW, axisBotY - fermiY);
 
+                    // Ось Y (Энергия E, эВ)
+                    ctx.strokeStyle = "{tk["text"]}";
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(axisX, axisBotY);
+                    ctx.lineTo(axisX, axisTopY);
+                    ctx.stroke();
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.beginPath();
+                    ctx.moveTo(axisX, axisTopY - 4);
+                    ctx.lineTo(axisX - 4.5, axisTopY + 6);
+                    ctx.lineTo(axisX + 4.5, axisTopY + 6);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.font = "bold 11.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillText("E − E_F, эВ", 8, axisTopY + 6);
+
+                    // Ось X (Координата x, граница контакта)
+                    ctx.strokeStyle = "{tk["text"]}";
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath();
+                    ctx.moveTo(axisX, axisBotY);
+                    ctx.lineTo(rightLim, axisBotY);
+                    ctx.stroke();
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.beginPath();
+                    ctx.moveTo(rightLim + 4, axisBotY);
+                    ctx.lineTo(rightLim - 6, axisBotY - 4.5);
+                    ctx.lineTo(rightLim - 6, axisBotY + 4.5);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Деления на оси X
+                    const xTicks = [
+                        {{ x: xL, lbl: "−L" }},
+                        {{ x: xM, lbl: "0 (контакт)" }},
+                        {{ x: xR, lbl: "+L" }}
+                    ];
+                    ctx.font = "bold 11px sans-serif";
+                    ctx.textAlign = "center";
+                    xTicks.forEach(tkItem => {{
+                        ctx.strokeStyle = "{tk["text"]}";
+                        ctx.lineWidth = 1.3;
+                        ctx.beginPath();
+                        ctx.moveTo(tkItem.x, axisBotY);
+                        ctx.lineTo(tkItem.x, axisBotY + 5);
+                        ctx.stroke();
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText(tkItem.lbl, tkItem.x, axisBotY + 17);
+                    }});
+                    ctx.textAlign = "right";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText("Координата x →", rightLim, axisBotY + 32);
+
+                    // Линия общего уровня Ферми E_F
+                    ctx.save();
                     ctx.setLineDash([6, 4]);
                     ctx.strokeStyle = "{tk["ok"]}";
                     ctx.lineWidth = 2.2;
                     ctx.beginPath();
-                    ctx.moveTo(mid - wellW - 22, fermiY);
-                    ctx.lineTo(mid + wellW + 22, fermiY);
+                    ctx.moveTo(axisX + 4, fermiY);
+                    ctx.lineTo(xR + 16, fermiY);
                     ctx.stroke();
-                    ctx.setLineDash([]);
+                    ctx.restore();
 
-                    ctx.font = "bold 12px sans-serif";
+                    // Вертикальные стрелки работ выхода A_в1 и A_в2
+                    const drawWorkArrow = (ax, yTop, col, label) => {{
+                        ctx.strokeStyle = col;
+                        ctx.fillStyle = col;
+                        ctx.lineWidth = 1.5;
+                        ctx.beginPath();
+                        ctx.moveTo(ax, fermiY - 2);
+                        ctx.lineTo(ax, yTop + 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.moveTo(ax, yTop + 1);
+                        ctx.lineTo(ax - 3.5, yTop + 7);
+                        ctx.lineTo(ax + 3.5, yTop + 7);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.font = "bold 10.5px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.fillText(label, ax + 5, (fermiY + yTop) / 2 + 4);
+                    }};
+                    drawWorkArrow(xL + 16, top1Y, "{tk["accent"]}", "A_в1");
+                    drawWorkArrow(xR - 42, top2Y, "{tk["hot"]}", "A_в2");
+
+                    ctx.font = "bold 11.5px sans-serif";
                     ctx.textAlign = "center";
                     ctx.fillStyle = "{tk["accent"]}";
-                    ctx.fillText("Металл А (A_в1 = " + a1.toFixed(2) + " эВ)", mid - wellW / 2, Math.max(18, top1Y - 8));
+                    ctx.fillText("Металл А (" + a1.toFixed(2) + " эВ)", xL + wellW / 2, Math.max(16, top1Y - 7));
                     ctx.fillStyle = "{tk["hot"]}";
-                    ctx.fillText("Металл B (A_в2 = " + a2.toFixed(2) + " эВ)", mid + wellW / 2, Math.max(18, top2Y - 8));
+                    ctx.fillText("Металл B (" + a2.toFixed(2) + " эВ)", xM + wellW / 2, Math.max(16, top2Y - 7));
                     ctx.fillStyle = "{tk["ok"]}";
-                    ctx.fillText("Общий уровень Ферми E_F (термодинамическое равновесие)", mid, fermiY + 26);
+                    ctx.fillText("Общий уровень Ферми E_F (0 эВ)", xM, fermiY + 24);
 
                     if (Math.abs(krp) < 0.01) {{
                         fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = 0.00 В:</strong> работы выхода равны, перераспределения электронов на контакте нет.";
                     }} else if (krp > 0) {{
-                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = +" + krp.toFixed(2) + " В:</strong> так как A_в1 &lt; A_в2, электроны переходят из <strong>Металла А в Металл B</strong> (Металл А заряжается +, Металл B заряжается −). При разных температурах двух спаев зависимость E_F(T) создаёт контактный вклад в термо-ЭДС.";
+                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = +" + krp.toFixed(2) + " В:</strong> так как A_в1 &lt; A_в2, электроны переходят из <strong>Металла А в Металл B</strong>. При разных температурах двух спаев зависимость E_F(T) создаёт контактный вклад в термо-ЭДС.";
                     }} else {{
-                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = " + krp.toFixed(2) + " В:</strong> так как A_в1 &gt; A_в2, электроны переходят из <strong>Металла B в Металл А</strong> (Металл B заряжается +, Металл А заряжается −).";
+                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = " + krp.toFixed(2) + " В:</strong> так как A_в1 &gt; A_в2, электроны переходят из <strong>Металла B в Металл А</strong>.";
                     }}
                 }}
 
                 a1Rng.oninput = drawFermi;
                 a2Rng.oninput = drawFermi;
-                if (reduced) diffRng.oninput = drawDiff;
-                drawDiff();
+                requestAnimationFrame(drawDiff);
                 drawFermi();
             }})();
         </script>
@@ -4002,16 +4220,50 @@ def build_single_3d_showcase_canvas_html(
     """
 
 
+def _sync_stand1_t_hot(source_key: str) -> None:
+    """Синхронизирует температуру рабочего спая между верхним ползунком и ползунком у 3D-модели Стенда №1."""
+    val = int(st.session_state[source_key])
+    st.session_state["stand1_t_hot"] = val
+    st.session_state["stand1_t_hot_slider"] = val
+    st.session_state["stand1_3d_t_hot_slider"] = val
+
+
+def _sync_stand1_t_cold(source_key: str) -> None:
+    """Синхронизирует температуру холодного спая между верхним ползунком и ползунком у 3D-модели Стенда №1."""
+    val = int(st.session_state[source_key])
+    st.session_state["stand1_t_cold"] = val
+    st.session_state["stand1_t_cold_slider"] = val
+    st.session_state["stand1_3d_t_cold_slider"] = val
+
+
+def _sync_stand2_t_hot(source_key: str) -> None:
+    """Синхронизирует температуру рабочего спая между верхним ползунком и ползунком у 3D-модели Стенда №2."""
+    val = int(st.session_state[source_key])
+    st.session_state["stand2_t_hot"] = val
+    st.session_state["stand2_t_hot_slider"] = val
+    st.session_state["stand2_3d_t_hot_slider"] = val
+
+
+def _sync_stand2_t_cold(source_key: str) -> None:
+    """Синхронизирует температуру холодного спая между верхним ползунком и ползунком у 3D-модели Стенда №2."""
+    val = int(st.session_state[source_key])
+    st.session_state["stand2_t_cold"] = val
+    st.session_state["stand2_t_cold_slider"] = val
+    st.session_state["stand2_3d_t_cold_slider"] = val
+
+
 def _stand1_apply_temp_preset(t_hot_target: int, t_cold_target: int | None = None) -> None:
-    """Применяет быстрый пресет температур в Стенде №1 с безопасной синхронизацией слайдеров."""
+    """Применяет быстрый пресет температур в Стенде №1 с безопасной синхронизацией всех слайдеров."""
     spec = THERMOCOUPLES_DB[st.session_state["stand1_sensor_name"]]
     clamped_hot = int(np.clip(int(t_hot_target), int(spec["min_t"]), int(spec["max_t"])))
     st.session_state["stand1_t_hot"] = clamped_hot
     st.session_state["stand1_t_hot_slider"] = clamped_hot
+    st.session_state["stand1_3d_t_hot_slider"] = clamped_hot
     if t_cold_target is not None:
         clamped_cold = int(np.clip(int(t_cold_target), -50, 100))
         st.session_state["stand1_t_cold"] = clamped_cold
         st.session_state["stand1_t_cold_slider"] = clamped_cold
+        st.session_state["stand1_3d_t_cold_slider"] = clamped_cold
 
 
 def _stand1_record_journal_point(
@@ -4095,7 +4347,7 @@ def _compute_stand1_interval_sensitivity(sensor_name: str, journal: list[dict]) 
             s_avg = ((e_b - e_a) / float(b - a)) * 1000.0
             src = "Справочно по таблице НСХ*"
         rows.append({
-            "Интервал T_hot, °C": f"{a} … {b} °C",
+            "Интервал T_раб, °C": f"{a} … {b} °C",
             "Средняя чувствительность S_ср, мкВ/°C": f"{s_avg:.2f}",
             "Средняя чувствительность, мВ/°C": f"{(s_avg / 1000.0):.5f}",
             "Источник расчёта": src,
@@ -4219,7 +4471,7 @@ def render_stand2_analytics_block(
             template=tpl, paper_bgcolor=bg_col, plot_bgcolor=bg_col,
             font=dict(color=font_col), height=370, margin=dict(l=54, r=54, t=26, b=78),
             hovermode="x unified",
-            xaxis=dict(title="Координата вдоль термоэлектрода от горячего спая (0%) к холодному (100%)", gridcolor=grid_col),
+            xaxis=dict(title="Координата вдоль термоэлектрода от рабочего спая (0%) к холодному (100%)", gridcolor=grid_col),
             yaxis=dict(title="Температура T(x), °C", gridcolor=grid_col),
             yaxis2=dict(title="Вклад в ЭДС |dE/dx|, %", overlaying="y", side="right", range=[0, 115]),
             legend=dict(orientation="h", yanchor="top", y=-0.22, xanchor="center", x=0.5),
@@ -4676,7 +4928,7 @@ def render_sidebar_navigation_and_controls() -> dict:
             s_code = THERMOCOUPLES_DB[st.session_state["stand1_sensor_name"]]["short_code"]
             st.sidebar.caption(
                 f"Текущие настройки: **{s_code}**, "
-                f"T_hot = {st.session_state['stand1_t_hot']} °C, "
+                f"T_раб = {st.session_state['stand1_t_hot']} °C, "
                 f"T_cold = {st.session_state['stand1_t_cold']} °C. "
                 "Все элементы настройки вынесены на страницу стенда."
             )
@@ -4685,7 +4937,7 @@ def render_sidebar_navigation_and_controls() -> dict:
             m2_short = st.session_state["stand2_metal_2"].split("(")[0].strip()
             st.sidebar.caption(
                 f"Текущая пара: **{m1_short} — {m2_short}**, "
-                f"T_hot = {st.session_state['stand2_t_hot']} °C, "
+                f"T_раб = {st.session_state['stand2_t_hot']} °C, "
                 f"T_cold = {st.session_state['stand2_t_cold']} °C. "
                 "Все элементы настройки вынесены на страницу стенда."
             )
@@ -5144,8 +5396,8 @@ def render_stand_1_section(params: dict) -> None:
     with st.container(border=True):
         st.markdown('<div class="kip-param-group-title">🔧 Основные параметры термопары и температурного режима</div>', unsafe_allow_html=True)
         st.markdown(
-            '<div class="kip-param-hint">Выберите градуировку термопары и задайте температуры рабочего (горячего) '
-            'и свободного (холодного) спаев.</div>',
+            '<div class="kip-param-hint">Выберите градуировку термопары и задайте температуры рабочего '
+            'и свободного (холодного) спаев (дублирующие ползунки также вынесены прямо над 3D-моделью).</div>',
             unsafe_allow_html=True,
         )
 
@@ -5168,40 +5420,48 @@ def render_stand_1_section(params: dict) -> None:
             int(spec["min_t"]),
             int(spec["max_t"]),
         ))
-        if "stand1_t_hot_slider" in st.session_state and not (
-            int(spec["min_t"]) <= int(st.session_state["stand1_t_hot_slider"]) <= int(spec["max_t"])
-        ):
-            del st.session_state["stand1_t_hot_slider"]
         t_cold_clamped = int(np.clip(int(st.session_state["stand1_t_cold"]), -50, 100))
+        st.session_state["stand1_t_hot"] = t_hot_clamped
+        st.session_state["stand1_t_cold"] = t_cold_clamped
+        for k_h in ("stand1_t_hot_slider", "stand1_3d_t_hot_slider"):
+            if k_h not in st.session_state or not (int(spec["min_t"]) <= int(st.session_state[k_h]) <= int(spec["max_t"])):
+                st.session_state[k_h] = t_hot_clamped
+        for k_c in ("stand1_t_cold_slider", "stand1_3d_t_cold_slider"):
+            if k_c not in st.session_state or not (-50 <= int(st.session_state[k_c]) <= 100):
+                st.session_state[k_c] = t_cold_clamped
+
         if is_mobile_view:
             t_hot = float(st.slider(
-                "Температура горячего (рабочего) спая T_hot, °C:",
+                "Температура рабочего спая T_раб, °C:",
                 min_value=int(spec["min_t"]),
                 max_value=int(spec["max_t"]),
-                value=t_hot_clamped,
                 step=10,
                 key="stand1_t_hot_slider",
+                on_change=_sync_stand1_t_hot,
+                args=("stand1_t_hot_slider",),
                 help="Температура измеряемой среды в зоне рабочего спая термопары.",
             ))
             t_cold = float(st.slider(
                 "Температура холодного спая T_cold, °C:",
                 min_value=-50,
                 max_value=100,
-                value=t_cold_clamped,
                 step=10,
                 key="stand1_t_cold_slider",
+                on_change=_sync_stand1_t_cold,
+                args=("stand1_t_cold_slider",),
                 help="Температура свободных концов (клеммной колодки прибора), относительно которой формируется разность ЭДС.",
             ))
         else:
             t_col1, t_col2 = st.columns(2)
             with t_col1:
                 t_hot = float(st.slider(
-                    "Температура горячего (рабочего) спая T_hot, °C:",
+                    "Температура рабочего спая T_раб, °C:",
                     min_value=int(spec["min_t"]),
                     max_value=int(spec["max_t"]),
-                    value=t_hot_clamped,
                     step=10,
                     key="stand1_t_hot_slider",
+                    on_change=_sync_stand1_t_hot,
+                    args=("stand1_t_hot_slider",),
                     help="Температура измеряемой среды в зоне рабочего спая термопары.",
                 ))
             with t_col2:
@@ -5209,9 +5469,10 @@ def render_stand_1_section(params: dict) -> None:
                     "Температура холодного спая T_cold, °C:",
                     min_value=-50,
                     max_value=100,
-                    value=t_cold_clamped,
                     step=10,
                     key="stand1_t_cold_slider",
+                    on_change=_sync_stand1_t_cold,
+                    args=("stand1_t_cold_slider",),
                     help="Температура свободных концов (клеммной колодки прибора), относительно которой формируется разность ЭДС.",
                 ))
         st.session_state["stand1_t_hot"] = int(t_hot)
@@ -5286,7 +5547,7 @@ def render_stand_1_section(params: dict) -> None:
     st.subheader("Расчётная формула")
     if circuit_fault_mode == "Норма":
         st.latex(
-            rf"E_{{\text{{ген}}}} = E(T_{{\text{{hot}}}}) - E(T_{{\text{{cold}}}}) = "
+            rf"E_{{\text{{ген}}}} = E(T_{{\text{{раб}}}}) - E(T_{{\text{{cold}}}}) = "
             rf"E({t_hot:.0f}^\circ\text{{C}}) - E({t_cold:.0f}^\circ\text{{C}}) = "
             rf"{e_hot:.3f} - ({e_cold:.3f}) = {phys['e_gen_mv']:+.3f}\text{{ мВ}}, \quad "
             rf"U_{{\text{{приб}}}} \approx E_{{\text{{ген}}}} = {phys['u_meter_mv']:+.3f}\text{{ мВ}}"
@@ -5299,7 +5560,7 @@ def render_stand_1_section(params: dict) -> None:
         )
     else:
         st.latex(
-            rf"I_{{\text{{кз}}}} = \frac{{E(T_{{\text{{hot}}}}) - E(T_{{\text{{кз}}}})}}{{R_{{\text{{уч2}}}} + R_{{\text{{кз}}}}}} = "
+            rf"I_{{\text{{кз}}}} = \frac{{E(T_{{\text{{раб}}}}) - E(T_{{\text{{кз}}}})}}{{R_{{\text{{уч2}}}} + R_{{\text{{кз}}}}}} = "
             rf"\frac{{{e_hot:.3f} - ({e_kz_stand1:.3f})}}{{{r_hot_loop_input:.1f} + {r_bridge_input:.2f}}} = {phys['i_loop_ma']:+.3f}\text{{ мА}}, \quad "
             rf"U_{{\text{{приб}}}} \approx \left[E(T_{{\text{{кз}}}}) - E(T_{{\text{{cold}}}})\right] + I_{{\text{{кз}}}} R_{{\text{{кз}}}} = "
             rf"{phys['u_meter_mv']:+.3f}\text{{ мВ}}"
@@ -5318,7 +5579,7 @@ def render_stand_1_section(params: dict) -> None:
         {
             "label": "1. Генерируемая Термо-ЭДС E_ген",
             "value": f"{phys['e_gen_mv']:+.3f} мВ",
-            "sub": f"E(T_hot) = {e_hot:.3f} мВ | E(T_cold) = {e_cold:.3f} мВ",
+            "sub": f"E(T_раб) = {e_hot:.3f} мВ | E(T_cold) = {e_cold:.3f} мВ",
             "tone": "normal",
         },
         {
@@ -5328,7 +5589,7 @@ def render_stand_1_section(params: dict) -> None:
             "tone": fault_tone,
         },
         {
-            "label": "3. Чувствительность S(T_hot) и ток",
+            "label": "3. Чувствительность S(T_раб) и ток",
             "value": f"S = {seebeck_hot:.2f} мкВ/°C",
             "sub": phys["current_status"],
             "tone": "normal",
@@ -5336,7 +5597,7 @@ def render_stand_1_section(params: dict) -> None:
         {
             "label": "4. Перепад температур ΔT",
             "value": f"{delta_t:+.1f} °C",
-            "sub": f"T_hot ({t_hot:.0f} °C) − T_cold ({t_cold:.0f} °C)",
+            "sub": f"T_раб ({t_hot:.0f} °C) − T_cold ({t_cold:.0f} °C)",
             "tone": "normal",
         },
     ])
@@ -5394,14 +5655,14 @@ def render_stand_1_section(params: dict) -> None:
         fig_stand1.add_trace(go.Scatter(
             x=[t_hot], y=[phys["e_gen_mv"]],
             mode="markers+text", name="Рабочий спай (E_ген)",
-            text=[f"T_hot ({phys['e_gen_mv']:+.1f})"] if is_mobile_view else [f"  T_hot = {t_hot:.0f} °C ({phys['e_gen_mv']:+.2f} мВ)"],
+            text=[f"T_раб ({phys['e_gen_mv']:+.1f})"] if is_mobile_view else [f"  T_раб = {t_hot:.0f} °C ({phys['e_gen_mv']:+.2f} мВ)"],
             textposition="top left",
             textfont=dict(size=12 if is_mobile_view else 11, color=hot_txt_col),
             marker=dict(size=12, color="#dc2626" if is_light_ui else "#ff4d4d", symbol="diamond", line=dict(width=1.5, color=marker_ring_col)),
             hovertemplate=(
-                f"Горячий спай T_hot = {t_hot:.0f} °C<br>"
+                f"Рабочий спай T_раб = {t_hot:.0f} °C<br>"
                 f"E_ген = {phys['e_gen_mv']:+.3f} мВ<br>"
-                f"E_табл(T_hot) = {e_hot:.3f} мВ<extra></extra>"
+                f"E_табл(T_раб) = {e_hot:.3f} мВ<extra></extra>"
             )
         ))
 
@@ -5463,6 +5724,27 @@ def render_stand_1_section(params: dict) -> None:
 
     def _draw_stand1_3d() -> None:
         st.subheader("3D-визуализация теплового градиента спаев")
+        s1_3d_c1, s1_3d_c2 = st.columns(2)
+        with s1_3d_c1:
+            st.slider(
+                "Рабочий спай T_раб, °C:",
+                min_value=int(spec["min_t"]),
+                max_value=int(spec["max_t"]),
+                step=10,
+                key="stand1_3d_t_hot_slider",
+                on_change=_sync_stand1_t_hot,
+                args=("stand1_3d_t_hot_slider",),
+            )
+        with s1_3d_c2:
+            st.slider(
+                "Холодный спай T_cold, °C:",
+                min_value=-50,
+                max_value=100,
+                step=10,
+                key="stand1_3d_t_cold_slider",
+                on_change=_sync_stand1_t_cold,
+                args=("stand1_3d_t_cold_slider",),
+            )
         short_title = spec["short_code"]
         components.html(
             render_3d_stand1_gradient(
@@ -5476,7 +5758,7 @@ def render_stand_1_section(params: dict) -> None:
                 t_kz_val=t_kz_stand1,
                 theme_mode=theme_mode_cur,
             ),
-            height=410 if is_mobile_view else 460,
+            height=390 if is_mobile_view else 430,
         )
 
     if is_mobile_view:
@@ -5529,11 +5811,11 @@ def render_stand_1_section(params: dict) -> None:
                     "№": i + 1,
                     "НСХ": r["sensor"],
                     "T_cold, °C": f"{r['t_cold']:+.0f}",
-                    "T_hot, °C": f"{r['t_hot']:+.0f}",
+                    "T_раб, °C": f"{r['t_hot']:+.0f}",
                     "ΔT, °C": f"{r['delta_t']:+.0f}",
                     "E_ген, мВ": f"{r['e_gen_mv']:+.3f}",
                     "U_приб, мВ": "ОБРЫВ" if r["u_meter_mv"] is None else f"{r['u_meter_mv']:+.3f}",
-                    "S(T_hot), мкВ/°C": f"{r['seebeck_uv']:.2f}",
+                    "S(T_раб), мкВ/°C": f"{r['seebeck_uv']:.2f}",
                     "Режим": r["fault"],
                 }
                 for i, r in enumerate(journal_rows)
@@ -5624,6 +5906,17 @@ def render_stand_2_section(params: dict) -> None:
         idx_m1 = metal_names.index(cur_m1) if cur_m1 in metal_names else metal_names.index(default_m1)
         idx_m2 = metal_names.index(cur_m2) if cur_m2 in metal_names else metal_names.index(default_m2)
 
+        t2_hot_clamped = int(np.clip(int(st.session_state["stand2_t_hot"]), -100, 800))
+        t2_cold_clamped = int(np.clip(int(st.session_state["stand2_t_cold"]), -100, 200))
+        st.session_state["stand2_t_hot"] = t2_hot_clamped
+        st.session_state["stand2_t_cold"] = t2_cold_clamped
+        for k_h2 in ("stand2_t_hot_slider", "stand2_3d_t_hot_slider"):
+            if k_h2 not in st.session_state or not (-100 <= int(st.session_state[k_h2]) <= 800):
+                st.session_state[k_h2] = t2_hot_clamped
+        for k_c2 in ("stand2_t_cold_slider", "stand2_3d_t_cold_slider"):
+            if k_c2 not in st.session_state or not (-100 <= int(st.session_state[k_c2]) <= 200):
+                st.session_state[k_c2] = t2_cold_clamped
+
         if is_mobile_view:
             metal_1 = st.selectbox(
                 "Металл / сплав ветви А (Термоэлектрод 1):",
@@ -5640,21 +5933,23 @@ def render_stand_2_section(params: dict) -> None:
                 help="Материал второй ветви (отрицательный электрод при S₁ > S₂).",
             )
             t_hot_s2 = float(st.slider(
-                "Температура горячего спая T_hot, °C:",
+                "Температура рабочего спая T_раб, °C:",
                 min_value=-100,
                 max_value=800,
-                value=int(np.clip(int(st.session_state["stand2_t_hot"]), -100, 800)),
                 step=10,
                 key="stand2_t_hot_slider",
+                on_change=_sync_stand2_t_hot,
+                args=("stand2_t_hot_slider",),
                 help="Температура рабочего спая двух выбранных проводников.",
             ))
             t_cold_s2 = float(st.slider(
                 "Температура холодного спая T_cold, °C:",
                 min_value=-100,
                 max_value=200,
-                value=int(np.clip(int(st.session_state["stand2_t_cold"]), -100, 200)),
                 step=10,
                 key="stand2_t_cold_slider",
+                on_change=_sync_stand2_t_cold,
+                args=("stand2_t_cold_slider",),
                 help="Температура клемм подключения к измерительному вольтметру.",
             ))
         else:
@@ -5678,12 +5973,13 @@ def render_stand_2_section(params: dict) -> None:
             t2_col1, t2_col2 = st.columns(2)
             with t2_col1:
                 t_hot_s2 = float(st.slider(
-                    "Температура горячего спая T_hot, °C:",
+                    "Температура рабочего спая T_раб, °C:",
                     min_value=-100,
                     max_value=800,
-                    value=int(np.clip(int(st.session_state["stand2_t_hot"]), -100, 800)),
                     step=10,
                     key="stand2_t_hot_slider",
+                    on_change=_sync_stand2_t_hot,
+                    args=("stand2_t_hot_slider",),
                     help="Температура рабочего спая двух выбранных проводников.",
                 ))
             with t2_col2:
@@ -5691,9 +5987,10 @@ def render_stand_2_section(params: dict) -> None:
                     "Температура холодного спая T_cold, °C:",
                     min_value=-100,
                     max_value=200,
-                    value=int(np.clip(int(st.session_state["stand2_t_cold"]), -100, 200)),
                     step=10,
                     key="stand2_t_cold_slider",
+                    on_change=_sync_stand2_t_cold,
+                    args=("stand2_t_cold_slider",),
                     help="Температура клемм подключения к измерительному вольтметру.",
                 ))
         st.session_state["stand2_metal_1"] = metal_1
@@ -5741,7 +6038,7 @@ def render_stand_2_section(params: dict) -> None:
     st.latex(
         rf"S_{{\text{{пары}}}} \approx S_A(20^\circ\text{{C}}) - S_B(20^\circ\text{{C}}) = "
         rf"({s_metal1:+.1f}) - ({s_metal2:+.1f}) = {s_pair:+.1f}\text{{ мкВ/}}^\circ\text{{C}}, \quad "
-        rf"E_{{\text{{лин}}}} = S_{{\text{{пары}}}} \cdot (T_{{\text{{hot}}}} - T_{{\text{{cold}}}}) = "
+        rf"E_{{\text{{лин}}}} = S_{{\text{{пары}}}} \cdot (T_{{\text{{раб}}}} - T_{{\text{{cold}}}}) = "
         rf"{phys_s2['e_gen_mv']:+.3f}\text{{ мВ}}"
     )
 
@@ -5807,7 +6104,7 @@ def render_stand_2_section(params: dict) -> None:
         e_gost_arr = np.array([gost_sign * calculate_nominal_emf(gost_match_key, t_val) - e_ref_cold for t_val in t_grid_s2])
         e_gost_hot = gost_sign * calculate_nominal_emf(gost_match_key, t_hot_s2) - e_ref_cold
         comparison_caption = (
-            f"📌 **Сравнение моделей при $T_{{\\text{{hot}}}} = {t_hot_s2:.0f}\\text{{ }}^\\circ\\text{{C}}$, "
+            f"📌 **Сравнение моделей при $T_{{\\text{{раб}}}} = {t_hot_s2:.0f}\\text{{ }}^\\circ\\text{{C}}$, "
             f"$T_{{\\text{{cold}}}} = {t_cold_s2:.0f}\\text{{ }}^\\circ\\text{{C}}$:** "
             f"линейное приближение даёт $E_{{\\text{{лин}}}} = {phys_s2['e_gen_mv']:+.3f}\\text{{ мВ}}$, "
             f"табличная нелинейная характеристика даёт $E_{{\\text{{табл}}}} = {e_gost_hot:+.3f}\\text{{ мВ}}$ "
@@ -5859,12 +6156,12 @@ def render_stand_2_section(params: dict) -> None:
         fig_stand2.add_trace(go.Scatter(
             x=[t_hot_s2], y=[phys_s2["e_gen_mv"]],
             mode="markers+text", name="Рабочая точка (E_ген)",
-            text=[f"T_hot ({phys_s2['e_gen_mv']:+.1f})"] if is_mobile_view else [f"  T_hot = {t_hot_s2:.0f} °C ({phys_s2['e_gen_mv']:+.2f} мВ)"],
+            text=[f"T_раб ({phys_s2['e_gen_mv']:+.1f})"] if is_mobile_view else [f"  T_раб = {t_hot_s2:.0f} °C ({phys_s2['e_gen_mv']:+.2f} мВ)"],
             textposition="top left",
             textfont=dict(size=12 if is_mobile_view else 11, color=hot_txt_col),
             marker=dict(size=12, color="#dc2626" if is_light_ui else "#ff4d4d", symbol="diamond", line=dict(width=1.5, color=marker_ring_col)),
             hovertemplate=(
-                f"Горячий спай T_hot = {t_hot_s2:.0f} °C<br>"
+                f"Рабочий спай T_раб = {t_hot_s2:.0f} °C<br>"
                 f"ΔT = {delta_t_val:+.0f} °C<br>"
                 f"E_ген (лин.) = {phys_s2['e_gen_mv']:+.3f} мВ<extra></extra>"
             )
@@ -5903,7 +6200,7 @@ def render_stand_2_section(params: dict) -> None:
             x_main=t_grid_s2,
             y_main=e_lin_arr,
             all_y_arrays=all_y_stand2,
-            x_title="Температура T_hot, °C",
+            x_title="Температура рабочего спая T_раб, °C",
             y_title=f"Термо-ЭДС (отн. {t_cold_s2:.0f} °C), мВ",
             display_mode=chart_display_mode,
             theme_mode=theme_mode_cur,
@@ -5913,6 +6210,27 @@ def render_stand_2_section(params: dict) -> None:
 
     def _draw_stand2_3d() -> None:
         st.subheader("3D-визуализация термоэлектрического контура")
+        s2_3d_c1, s2_3d_c2 = st.columns(2)
+        with s2_3d_c1:
+            st.slider(
+                "Рабочий спай T_раб, °C:",
+                min_value=-100,
+                max_value=800,
+                step=10,
+                key="stand2_3d_t_hot_slider",
+                on_change=_sync_stand2_t_hot,
+                args=("stand2_3d_t_hot_slider",),
+            )
+        with s2_3d_c2:
+            st.slider(
+                "Холодный спай T_cold, °C:",
+                min_value=-100,
+                max_value=200,
+                step=10,
+                key="stand2_3d_t_cold_slider",
+                on_change=_sync_stand2_t_cold,
+                args=("stand2_3d_t_cold_slider",),
+            )
         components.html(
             render_3d_stand2_pair(
                 metal1_name=metal_1.split("(")[0].strip(),
@@ -5925,9 +6243,11 @@ def render_stand_2_section(params: dict) -> None:
                 u_meter_mv=phys_s2["u_meter_mv"],
                 u_meter_str=phys_s2["u_meter_str"],
                 fault_state=circuit_fault_mode,
+                t_hot=t_hot_s2,
+                t_cold=t_cold_s2,
                 theme_mode=theme_mode_cur,
             ),
-            height=410 if is_mobile_view else 460,
+            height=390 if is_mobile_view else 430,
         )
 
     if is_mobile_view:
@@ -6239,7 +6559,7 @@ def render_reference_assistant_section() -> None:
                 physics_questions = [
                     {
                         "title": "Равенство температур спаев",
-                        "question": "Почему при равенстве температур горячего и холодного спаев (T_hot = T_cold) результирующая Термо-ЭДС равна нулю?",
+                        "question": "Почему при равенстве температур рабочего и холодного спаев (T_раб = T_cold) результирующая Термо-ЭДС равна нулю?",
                         "hint": "Рассмотрите интеграл по замкнутому контуру и Второе начало термодинамики: возможен ли вечный двигатель второго рода?"
                     },
                     {
@@ -6345,7 +6665,7 @@ def render_thermocouple_measurement_svg_figure() -> None:
         f'<svg viewBox="0 0 760 400" width="760" height="400" xmlns="http://www.w3.org/2000/svg">'
         f'<rect x="0" y="0" width="760" height="400" rx="10" fill="{bg}"/>'
         f'<text x="380" y="34" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="800" fill="{txt}">Упрощённая схема измерения термопарой</text>'
-        f'<text x="175" y="74" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="{hot_txt}">Рабочий (горячий) спай</text>'
+        f'<text x="175" y="74" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700" fill="{hot_txt}">Рабочий спай</text>'
         f'<text x="585" y="68" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700" fill="{cold_txt}">Свободные концы /</text>'
         f'<text x="585" y="88" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15.5" font-weight="700" fill="{cold_txt}">холодный спай</text>'
         f'<polyline points="175,244 175,114 344,114 344,154" fill="none" stroke="{wire_a}" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>'
@@ -6530,7 +6850,7 @@ def render_stage_2() -> None:
         st.caption("Переключайте вкладки, изменяйте градиент температур ΔT и работы выхода металлов, чтобы наблюдать формирование внутреннего поля E_T и выравнивание уровня Ферми E_F.")
         components.html(
             build_carrier_diffusion_lab_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
-            height=435,
+            height=505,
         )
 
     st.markdown("### 2.3. Коэффициент Зеебека и материалы")
@@ -6614,7 +6934,7 @@ def render_stage_4() -> None:
     st.markdown(
         "**Термопара** (термоэлектрический преобразователь) — датчик температуры, состоящий из двух разнородных "
         "проводников, называемых термоэлектродами и соединённых с одного конца.\n\n"
-        "- Соединение, помещаемое в зону измерения, называется рабочим (горячим) спаем.\n"
+        "- Соединение, помещаемое в зону измерения, называется рабочим спаем.\n"
         "- Свободные концы термоэлектродов подключаются к измерительному прибору.\n"
         "- Прибор измеряет термо-ЭДС, а температуру рабочего спая определяют по градуировочной таблице или "
         "формуле, установленной для данного типа термопары."
@@ -7923,8 +8243,8 @@ def render_theory_section() -> None:
                     "При $T_1 = T_2$ диффузионные потоки на спаях полностью уравновешены, а при одинаковых материалах ($\\alpha_A = \\alpha_B$) разности потенциалов в обеих ветвях равны по величине и противоположны по направлению, взаимно компенсируя друг друга."
                 ),
                 (
-                    "7. Что называют горячим и холодным спаями термопары?",
-                    "Горячий (рабочий) спай находится в зоне измерения; холодный спай образован свободными концами, подключаемыми к измерительному прибору."
+                    "7. Что называют рабочим и холодным спаями термопары?",
+                    "Рабочий спай находится в зоне измерения; холодный спай образован свободными концами, подключаемыми к измерительному прибору."
                 ),
                 (
                     "8. Влияют ли длина и площадь поперечного сечения однородных термоэлектродов на величину генерируемой термо-ЭДС?",
@@ -10341,7 +10661,7 @@ DIAGNOSTIC_CASES_CAT_B = [
         "title": "Короткое замыкание термоэлектродов (паразитный спай)",
         "cause": "Повреждение изоляции термоэлектродов или компенсационного кабеля в промежуточной зоне при температуре $T_{\\text{кз}}$, попадание влаги или токопроводящей пыли.",
         "channel_effect": (
-            "Образуется паразитный спай в точке замыкания, шунтирующий рабочий горячий спай. "
+            "Образуется паразитный спай в точке замыкания, шунтирующий рабочий спай. "
             "На вход прибора поступает искажённая термо-ЭДС, соответствующая температуре в точке КЗ $T_{\\text{кз}}$ "
             "(с учётом делителя сопротивлений участков цепи), а не реальной температуре объекта $T_{\\text{hot}}$."
         ),
