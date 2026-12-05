@@ -3462,7 +3462,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
             }}
             input[type="range"] {{ width: 100%; accent-color: {tk["accent"]}; cursor: pointer; }}
             canvas#cvDiff {{
-                width: 100%; height: 235px; display: block;
+                width: 100%; height: 312px; display: block;
                 background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
             }}
             canvas#cvFermi {{
@@ -3493,7 +3493,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     <input id="diffDtRng" type="range" min="-250" max="350" step="10" value="160"/>
                 </div>
             </div>
-            <canvas id="cvDiff" width="700" height="235"></canvas>
+            <canvas id="cvDiff" width="700" height="312"></canvas>
             <div id="diffNote" class="note"></div>
         </div>
 
@@ -3557,14 +3557,39 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                 const diffNote = document.getElementById("diffNote");
                 const cvDiff = document.getElementById("cvDiff");
 
-                const pts = Array.from({{length: 36}}, (_, i) => ({{
-                    x: 0.05 + ((i * 0.079) % 0.90),
-                    y: 0.14 + ((i * 0.23) % 0.72),
-                    vx: (Math.sin(i * 2.1) * 0.0024),
-                    vy: (Math.cos(i * 1.7) * 0.0042),
-                    ph: i * 0.65,
-                    kind: i % 2 === 0 ? "e" : "h"
-                }}));
+                function targetXForBeta(u, beta) {{
+                    if (Math.abs(beta) < 0.05) return 0.04 + 0.92 * u;
+                    const frac = Math.log(1 + u * (Math.exp(beta) - 1)) / beta;
+                    return 0.04 + 0.92 * frac;
+                }}
+
+                function densityNorm(s, beta) {{
+                    if (Math.abs(beta) < 0.05) return 1.0;
+                    return (beta * Math.exp(beta * s)) / (Math.exp(beta) - 1);
+                }}
+
+                const N_PTS = 42;
+                const initBeta = (Number(diffRng.value) / 350) * 2.8;
+                const pts = Array.from({{length: N_PTS}}, (_, i) => {{
+                    const uAll = (i + 0.5) / N_PTS;
+                    const kind = i % 2 === 0 ? "e" : "h";
+                    const halfIdx = Math.floor(i / 2);
+                    const uKind = (halfIdx + 0.5) / (N_PTS / 2);
+                    const yBase = 0.14 + (((i * 0.61803398875) % 1) * 0.72);
+                    const x0 = targetXForBeta(uAll, initBeta);
+                    return {{
+                        uAll: uAll,
+                        uKind: uKind,
+                        xBase: x0,
+                        x: x0,
+                        yBase: yBase,
+                        y: yBase,
+                        ph: i * 1.13,
+                        pyPh: i * 1.71,
+                        seed: i * 2.37,
+                        kind: kind
+                    }};
+                }});
 
                 let lastTs = 0;
                 function drawDiff(ts) {{
@@ -3574,7 +3599,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
 
                     const rect = cvDiff.getBoundingClientRect();
                     const w = Math.max(280, rect.width || 700);
-                    const h = 235;
+                    const h = 312;
                     const dpr = window.devicePixelRatio || 1;
                     if (cvDiff.width !== Math.round(w * dpr) || cvDiff.height !== Math.round(h * dpr)) {{
                         cvDiff.width = Math.round(w * dpr);
@@ -3588,7 +3613,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     diffLbl.textContent = (dt > 0 ? "+" : "") + dt + " °C";
                     diffLbl.style.color = dt > 0 ? "{tk["hot"]}" : (dt < 0 ? "{tk["cold"]}" : "{tk["muted"]}");
 
-                    const padX = 26, boxY = 42, boxW = w - padX * 2, boxH = 128;
+                    const padX = 26, boxY = 36, boxW = w - padX * 2, boxH = 114;
                     const midX = padX + boxW / 2;
 
                     // Плавный пространственный градиент температуры вдоль однородного образца
@@ -3615,7 +3640,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     ctx.lineWidth = 1.6;
                     ctx.strokeRect(padX, boxY, boxW, boxH);
 
-                    // Лёгкая пунктирная линия — условная граница областей (без имитации резкого фазового перехода)
+                    // Лёгкая пунктирная линия — условная граница областей
                     ctx.save();
                     ctx.setLineDash([4, 5]);
                     ctx.strokeStyle = "{tk["border"]}";
@@ -3631,92 +3656,209 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     if (isIso) {{
                         ctx.textAlign = "left";
                         ctx.fillStyle = "{tk["muted"]}";
-                        ctx.fillText("Левая область (T₁ ≈ T₂)", padX, 24);
+                        ctx.fillText("Левая область (T₁ ≈ T₂)", padX, 22);
                         ctx.textAlign = "right";
-                        ctx.fillText("Правая область (T₂ ≈ T₁)", padX + boxW, 24);
+                        ctx.fillText("Правая область (T₂ ≈ T₁)", padX + boxW, 22);
                     }} else {{
                         ctx.textAlign = "left";
                         ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
-                        ctx.fillText(leftWarm ? "Горячая область (T₁ > T₂)" : "Холодная область (T₁ < T₂)", padX, 24);
+                        ctx.fillText(leftWarm ? "Горячая область (T₁ > T₂)" : "Холодная область (T₁ < T₂)", padX, 22);
                         ctx.textAlign = "right";
                         ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
-                        ctx.fillText(leftWarm ? "Холодная область (T₂ < T₁)" : "Горячая область (T₂ > T₁)", padX + boxW, 24);
+                        ctx.fillText(leftWarm ? "Холодная область (T₂ < T₁)" : "Горячая область (T₂ > T₁)", padX + boxW, 22);
                     }}
                     ctx.textAlign = "center";
                     ctx.fillStyle = "{tk["muted"]}";
-                    ctx.fillText("Условная граница областей", midX, 24);
+                    ctx.fillText("Условная граница областей", midX, 22);
 
-                    // Живое тепловое движение + направленная диффузия вдоль температурного градиента
-                    const drift = (dt / 350) * 0.0052;
+                    // Равновесный градиент концентрации в разомкнутой цепи (без «переноса» через границы)
+                    const beta = isIso ? 0 : (dt / 350) * (carrierMode === "pb" ? 1.15 : 2.8);
+                    const relaxRate = Math.min(1.0, 0.085 * stepScale);
+
                     pts.forEach(p => {{
                         const isHole = (carrierMode === "h") || (carrierMode === "pb" && p.kind === "h");
-                        if (isPlaying) {{
-                            // Тепловая подвижность выше на более нагретой стороне
-                            const localWarm = leftWarm ? (1.0 - p.x) : p.x;
-                            const thermalBoost = 0.55 + localWarm * 1.15;
-                            p.ph += 0.06 * thermalBoost * stepScale;
-                            const jitterX = Math.sin(p.ph) * 0.0014 * thermalBoost;
-                            const jitterY = Math.cos(p.ph * 1.15) * 0.0038 * thermalBoost;
-                            p.x += (p.vx * thermalBoost + jitterX + drift) * stepScale;
-                            p.y += (p.vy * thermalBoost + jitterY) * stepScale;
+                        const uParam = (carrierMode === "pb") ? p.uKind : p.uAll;
+                        const xTarget = targetXForBeta(uParam, beta);
+                        p.xBase += (xTarget - p.xBase) * relaxRate;
 
-                            if (p.x > 0.96) p.x = 0.04;
-                            if (p.x < 0.04) p.x = 0.96;
-                            if (p.y > 0.90) {{ p.y = 0.90; p.vy = -Math.abs(p.vy); }}
-                            if (p.y < 0.10) {{ p.y = 0.10; p.vy = Math.abs(p.vy); }}
+                        const localWarm = isIso ? 0.5 : (leftWarm ? (1.0 - p.xBase) : p.xBase);
+                        const thermalBoost = 0.45 + localWarm * 1.25;
+                        if (isPlaying) {{
+                            p.ph += 0.055 * thermalBoost * stepScale;
+                            p.pyPh += 0.045 * thermalBoost * stepScale;
                         }}
+                        const dxJitter = (Math.sin(p.ph) * 0.022 + Math.cos(p.ph * 0.63 + p.seed) * 0.012) * thermalBoost;
+                        const dyJitter = Math.cos(p.pyPh) * 0.052 * thermalBoost;
+                        p.x = Math.max(0.032, Math.min(0.968, p.xBase + dxJitter));
+                        p.y = Math.max(0.11, Math.min(0.89, p.yBase + dyJitter));
+
                         const px = padX + 10 + p.x * (boxW - 20);
-                        const py = boxY + 12 + p.y * (boxH - 24);
+                        const py = boxY + 11 + p.y * (boxH - 22);
                         ctx.beginPath();
-                        ctx.arc(px, py, 6.2, 0, Math.PI * 2);
+                        ctx.arc(px, py, 6.0, 0, Math.PI * 2);
                         ctx.fillStyle = isHole ? "#ea580c" : "#0284c7";
                         ctx.fill();
                         ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 10px sans-serif";
+                        ctx.font = "bold 9.8px sans-serif";
                         ctx.textAlign = "center";
-                        ctx.fillText(isHole ? "+" : "−", px, py + 3.5);
+                        ctx.fillText(isHole ? "+" : "−", px, py + 3.4);
                     }});
 
+                    // График пространственного профиля концентрации p(x) под образцом
+                    const profY = boxY + boxH + 22;
+                    const profH = 74;
+                    ctx.fillStyle = "rgba(148, 163, 184, 0.06)";
+                    ctx.fillRect(padX, profY, boxW, profH);
+                    ctx.strokeStyle = "{tk["border_soft"]}";
+                    ctx.lineWidth = 1.1;
+                    ctx.strokeRect(padX, profY, boxW, profH);
+
+                    // Заголовок мини-графика концентрации и доля носителей по областям
+                    ctx.font = "bold 11px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText(
+                        carrierMode === "pb"
+                            ? "Профиль концентраций p(x) и n(x) вдоль образца:"
+                            : "Градиент концентрации дырок p(x) вдоль образца:",
+                        padX, profY - 6
+                    );
+
+                    const leftShare = Math.abs(beta) < 0.05
+                        ? 50
+                        : Math.round(((Math.exp(0.5 * beta) - 1) / (Math.exp(beta) - 1)) * 100);
+                    const rightShare = 100 - leftShare;
+                    ctx.textAlign = "right";
+                    ctx.fillStyle = "{tk["muted"]}";
+                    if (isIso) {{
+                        ctx.fillText("p(x) = p₀ = const (50% / 50%)", padX + boxW, profY - 6);
+                    }} else if (carrierMode === "pb") {{
+                        ctx.fillText("p(x) ≈ n(x): заряды взаимно скомпенсированы", padX + boxW, profY - 6);
+                    }} else {{
+                        ctx.fillText("Распределение дырок: слева " + leftShare + "% | справа " + rightShare + "%", padX + boxW, profY - 6);
+                    }}
+
+                    // Продолжение условной вертикальной границы на график концентрации
+                    ctx.save();
+                    ctx.setLineDash([3, 4]);
+                    ctx.strokeStyle = "{tk["border_soft"]}";
+                    ctx.lineWidth = 1.0;
+                    ctx.beginPath();
+                    ctx.moveTo(midX, profY + 2);
+                    ctx.lineTo(midX, profY + profH - 2);
+                    ctx.stroke();
+
+                    // Горизонтальная базовая линия равновесной концентрации p₀ (при ΔT = 0)
+                    const mapValToY = (val) => profY + profH - 6 - (val / 3.25) * (profH - 14);
+                    const yBaseLine = mapValToY(1.0);
+                    ctx.setLineDash([5, 4]);
+                    ctx.strokeStyle = "{tk["muted"]}";
+                    ctx.globalAlpha = 0.65;
+                    ctx.beginPath();
+                    ctx.moveTo(padX + 2, yBaseLine);
+                    ctx.lineTo(padX + boxW - 2, yBaseLine);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.font = "bold 10px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText("p₀", padX + 5, yBaseLine - 4);
+
+                    // Построение кривой концентрации p(x) с заливкой
+                    const stepsN = 48;
+                    ctx.beginPath();
+                    for (let k = 0; k <= stepsN; k++) {{
+                        const s = k / stepsN;
+                        const cx = padX + s * boxW;
+                        const cy = mapValToY(densityNorm(s, beta));
+                        if (k === 0) ctx.moveTo(cx, cy);
+                        else ctx.lineTo(cx, cy);
+                    }}
+                    ctx.strokeStyle = "#ea580c";
+                    ctx.lineWidth = 2.4;
+                    ctx.stroke();
+
+                    ctx.lineTo(padX + boxW, profY + profH - 2);
+                    ctx.lineTo(padX, profY + profH - 2);
+                    ctx.closePath();
+                    ctx.fillStyle = "rgba(234, 88, 12, 0.14)";
+                    ctx.fill();
+
+                    // В режиме Pb накладываем совпадающую пунктирную кривую n(x) для электронов
+                    if (carrierMode === "pb") {{
+                        ctx.save();
+                        ctx.setLineDash([6, 4]);
+                        ctx.beginPath();
+                        for (let k = 0; k <= stepsN; k++) {{
+                            const s = k / stepsN;
+                            const cx = padX + s * boxW;
+                            const cy = mapValToY(densityNorm(s, beta));
+                            if (k === 0) ctx.moveTo(cx, cy);
+                            else ctx.lineTo(cx, cy);
+                        }}
+                        ctx.strokeStyle = "#0284c7";
+                        ctx.lineWidth = 2.2;
+                        ctx.stroke();
+                        ctx.restore();
+                    }}
+
+                    // Поясняющие подписи обеднения / накопления на графике концентрации
+                    if (!isIso && carrierMode === "h") {{
+                        ctx.font = "bold 10.5px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
+                        ctx.fillText(leftWarm ? "p < p₀ (обеднение)" : "p > p₀ (накопление дырок)", padX + 8, profY + 15);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
+                        ctx.fillText(leftWarm ? "p > p₀ (накопление дырок)" : "p < p₀ (обеднение)", padX + boxW - 8, profY + 15);
+                    }} else if (!isIso && carrierMode === "pb") {{
+                        ctx.font = "bold 10.5px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["ok"]}";
+                        ctx.fillText("Кривые p(x) и n(x) совпадают — суммарный объёмный заряд ≈ 0", midX, profY + 15);
+                    }}
+
                     // Стрелка встречного поля E_T (без символов + и − на краях области)
+                    const fieldBaseY = profY + profH + 22;
                     if (Math.abs(dt) >= 15 && carrierMode !== "pb") {{
                         const fieldRight = (dt < 0);
-                        const ay = boxY + boxH + 26;
                         ctx.strokeStyle = "{tk["accent"]}";
                         ctx.lineWidth = 2.2;
                         ctx.beginPath();
-                        ctx.moveTo(w / 2 - 62, ay);
-                        ctx.lineTo(w / 2 + 62, ay);
+                        ctx.moveTo(w / 2 - 62, fieldBaseY);
+                        ctx.lineTo(w / 2 + 62, fieldBaseY);
                         ctx.stroke();
                         const tipX = fieldRight ? (w / 2 + 62) : (w / 2 - 62);
                         const sgn = fieldRight ? -1 : 1;
                         ctx.beginPath();
-                        ctx.moveTo(tipX, ay);
-                        ctx.lineTo(tipX + sgn * 9, ay - 5);
-                        ctx.lineTo(tipX + sgn * 9, ay + 5);
+                        ctx.moveTo(tipX, fieldBaseY);
+                        ctx.lineTo(tipX + sgn * 9, fieldBaseY - 5);
+                        ctx.lineTo(tipX + sgn * 9, fieldBaseY + 5);
                         ctx.closePath();
                         ctx.fillStyle = "{tk["accent"]}";
                         ctx.fill();
                         ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
-                        ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, ay + 19);
+                        ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, fieldBaseY + 18);
                     }} else if (carrierMode === "pb") {{
                         ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
                         ctx.fillStyle = "{tk["ok"]}";
-                        ctx.fillText("Условная компенсация переноса электронов и дырок в модели (малый α)", w / 2, boxY + boxH + 34);
+                        ctx.fillText("Условная компенсация переноса электронов и дырок в модели (малый α)", w / 2, fieldBaseY + 12);
                     }} else {{
                         ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
                         ctx.fillStyle = "{tk["muted"]}";
-                        ctx.fillText("Тепловое равновесие (ΔT ≈ 0): направленный дрейф отсутствует", w / 2, boxY + boxH + 34);
+                        ctx.fillText("Тепловое равновесие (ΔT ≈ 0): градиент концентрации и поле E_T отсутствуют", w / 2, fieldBaseY + 12);
                     }}
 
                     if (Math.abs(dt) < 15) {{
-                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> температура вдоль образца практически однородна, тепловое движение носителей хаотично в обе стороны — направленная диффузия и термоэлектрическое напряжение отсутствуют.";
+                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> температура вдоль образца практически однородна, концентрация носителей одинакова по всей длине (p(x) = p₀), направленная диффузия и термоэлектрическое напряжение отсутствуют.";
                     }} else if (carrierMode === "h") {{
-                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> под действием градиента температуры дырки диффундируют из более нагретой области в холодную. В результате перераспределения зарядов возникает внутреннее электрическое поле E_T, направленное против диффузионного переноса. В режиме разомкнутой цепи электрическое поле компенсирует диффузионный ток, формируя термоэлектрическое напряжение.";
+                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> под действием градиента температуры дырки диффундируют из более нагретой области в холодную, формируя пространственный градиент концентрации p(x) (обеднение на горячем конце и накопление на холодном). В результате перераспределения зарядов возникает внутреннее электрическое поле E_T, направленное против диффузионного переноса. В режиме разомкнутой цепи электрическое поле компенсирует диффузионный ток, формируя термоэлектрическое напряжение.";
                     }} else {{
-                        diffNote.innerHTML = "<strong>Свинец Pb (условная компенсация, малый α в модели):</strong> в учебной модели вклады электронов и дырок условно скомпенсированы. В реальности коэффициент Зеебека свинца не является универсально нулевым — он мал, но зависит от температуры и выбранного материала сравнения.";
+                        diffNote.innerHTML = "<strong>Свинец Pb (условная компенсация, малый α в модели):</strong> в учебной модели распределения электронов n(x) и дырок p(x) условно совпадают и взаимно компенсируют друг друга по заряду. В реальности коэффициент Зеебека свинца не является универсально нулевым — он мал, но зависит от температуры и выбранного материала сравнения.";
                     }}
 
                     requestAnimationFrame(drawDiff);
@@ -6937,7 +7079,7 @@ def render_stage_2() -> None:
         st.caption("Переключайте вкладки, изменяйте градиент температур ΔT и работы выхода металлов, чтобы наблюдать формирование внутреннего поля E_T и выравнивание уровня Ферми E_F.")
         components.html(
             build_carrier_diffusion_lab_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
-            height=535,
+            height=625,
         )
 
     st.markdown("### 2.3. Коэффициент Зеебека и материалы")
