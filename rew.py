@@ -3387,8 +3387,8 @@ def build_seebeck_1821_interactive_html(theme_mode: str = "Светлая (дн�
 def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (дневная)") -> str:
     """
     Интерактивный симулятор микрофизики для Этапа 2 теории:
-    Вкладка 1 — динамическое движение носителей заряда через границу раздела фаз и встречное поле E_T
-                (p-полупроводник и Свинец Pb; без символов +/− по краям);
+    Вкладка 1 — динамическое движение носителей заряда вдоль температурного градиента и встречное поле E_T
+                (p-полупроводник и Свинец Pb как модельное приближение; без символов +/− по краям);
     Вкладка 2 — контакт двух металлов, потенциальные ямы с осями измерений (E, эВ и x),
                 выравнивание уровня Ферми E_F и внешняя КРП.
     """
@@ -3463,8 +3463,8 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
         <div id="panelDiff" class="panel active">
             <div class="bar">
                 <div class="chip-row">
-                    <button type="button" class="chip active" data-mode="h">p-полупроводник (p⁺, α &gt; 0)</button>
-                    <button type="button" class="chip" data-mode="pb">Свинец Pb (компенсация, α ≈ 0)</button>
+                    <button type="button" class="chip active" data-mode="h">p-полупроводник (дырочная проводимость, α &gt; 0)</button>
+                    <button type="button" class="chip" data-mode="pb">Свинец Pb (условная компенсация, малый α в модели)</button>
                     <button type="button" class="chip" id="toggleAnimBtn">⏸ Пауза</button>
                 </div>
                 <div class="slider-wrap">
@@ -3570,61 +3570,62 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     const padX = 26, boxY = 42, boxW = w - padX * 2, boxH = 128;
                     const midX = padX + boxW / 2;
 
-                    // Левая и правая фазы с раздельной заливкой и температурным оттенком
-                    const str = Math.min(0.30, Math.abs(dt) / 950 + 0.09);
+                    // Плавный пространственный градиент температуры вдоль однородного образца
+                    const str = Math.min(0.32, Math.abs(dt) / 950 + 0.08);
                     const leftWarm = dt >= 0;
-                    const gradL = ctx.createLinearGradient(padX, 0, midX, 0);
-                    const gradR = ctx.createLinearGradient(midX, 0, padX + boxW, 0);
-                    if (leftWarm) {{
-                        gradL.addColorStop(0, `rgba(234, 88, 12, ${{str + 0.06}})`);
-                        gradL.addColorStop(1, `rgba(234, 88, 12, 0.09)`);
-                        gradR.addColorStop(0, `rgba(2, 132, 199, 0.09)`);
-                        gradR.addColorStop(1, `rgba(2, 132, 199, ${{str + 0.06}})`);
+                    const isIso = Math.abs(dt) < 15;
+                    const grad = ctx.createLinearGradient(padX, 0, padX + boxW, 0);
+                    if (isIso) {{
+                        grad.addColorStop(0, "rgba(148, 163, 184, 0.14)");
+                        grad.addColorStop(1, "rgba(148, 163, 184, 0.14)");
+                    }} else if (leftWarm) {{
+                        grad.addColorStop(0, `rgba(234, 88, 12, ${{str + 0.06}})`);
+                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.08)");
+                        grad.addColorStop(1, `rgba(2, 132, 199, ${{str + 0.06}})`);
                     }} else {{
-                        gradL.addColorStop(0, `rgba(2, 132, 199, ${{str + 0.06}})`);
-                        gradL.addColorStop(1, `rgba(2, 132, 199, 0.09)`);
-                        gradR.addColorStop(0, `rgba(234, 88, 12, 0.09)`);
-                        gradR.addColorStop(1, `rgba(234, 88, 12, ${{str + 0.06}})`);
+                        grad.addColorStop(0, `rgba(2, 132, 199, ${{str + 0.06}})`);
+                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.08)");
+                        grad.addColorStop(1, `rgba(234, 88, 12, ${{str + 0.06}})`);
                     }}
-                    ctx.fillStyle = gradL;
-                    ctx.fillRect(padX, boxY, boxW / 2, boxH);
-                    ctx.fillStyle = gradR;
-                    ctx.fillRect(midX, boxY, boxW / 2, boxH);
-
-                    // Переходная полоса границы раздела фаз
-                    ctx.fillStyle = "{tk["accent"]}";
-                    ctx.globalAlpha = 0.10;
-                    ctx.fillRect(midX - 6, boxY, 12, boxH);
-                    ctx.globalAlpha = 1.0;
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(padX, boxY, boxW, boxH);
 
                     ctx.strokeStyle = "{tk["border"]}";
                     ctx.lineWidth = 1.6;
                     ctx.strokeRect(padX, boxY, boxW, boxH);
 
-                    // Вертикальная штриховая линия раздела фаз
+                    // Лёгкая пунктирная линия — условная граница областей (без имитации резкого фазового перехода)
                     ctx.save();
-                    ctx.setLineDash([6, 4]);
-                    ctx.strokeStyle = "{tk["text"]}";
-                    ctx.lineWidth = 2.0;
+                    ctx.setLineDash([4, 5]);
+                    ctx.strokeStyle = "{tk["border"]}";
+                    ctx.lineWidth = 1.3;
                     ctx.beginPath();
-                    ctx.moveTo(midX, boxY - 6);
-                    ctx.lineTo(midX, boxY + boxH + 6);
+                    ctx.moveTo(midX, boxY + 2);
+                    ctx.lineTo(midX, boxY + boxH - 2);
                     ctx.stroke();
                     ctx.restore();
 
-                    // Заголовки фаз и границы раздела фаз
+                    // Заголовки областей и условной границы
                     ctx.font = "bold 11.5px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
-                    ctx.fillText(leftWarm ? "Фаза I (T₁ > T₂)" : "Фаза I (T₁ < T₂)", padX, 24);
-                    ctx.textAlign = "right";
-                    ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
-                    ctx.fillText(leftWarm ? "Фаза II (T₂ < T₁)" : "Фаза II (T₂ > T₁)", padX + boxW, 24);
+                    if (isIso) {{
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Левая область (T₁ ≈ T₂)", padX, 24);
+                        ctx.textAlign = "right";
+                        ctx.fillText("Правая область (T₂ ≈ T₁)", padX + boxW, 24);
+                    }} else {{
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
+                        ctx.fillText(leftWarm ? "Горячая область (T₁ > T₂)" : "Холодная область (T₁ < T₂)", padX, 24);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
+                        ctx.fillText(leftWarm ? "Холодная область (T₂ < T₁)" : "Горячая область (T₂ > T₁)", padX + boxW, 24);
+                    }}
                     ctx.textAlign = "center";
-                    ctx.fillStyle = "{tk["text"]}";
-                    ctx.fillText("Граница раздела фаз", midX, 24);
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText("Условная граница областей", midX, 24);
 
-                    // Живое тепловое движение + направленная диффузия через границу раздела фаз
+                    // Живое тепловое движение + направленная диффузия вдоль температурного градиента
                     const drift = (dt / 350) * 0.0052;
                     pts.forEach(p => {{
                         const isHole = (carrierMode === "h") || (carrierMode === "pb" && p.kind === "h");
@@ -3681,7 +3682,7 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                         ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
                         ctx.fillStyle = "{tk["ok"]}";
-                        ctx.fillText("Взаимная компенсация потоков e⁻ и p⁺ через границу раздела фаз (E_T ≈ 0)", w / 2, boxY + boxH + 34);
+                        ctx.fillText("Условная компенсация переноса электронов и дырок в модели (малый α)", w / 2, boxY + boxH + 34);
                     }} else {{
                         ctx.font = "bold 11.5px sans-serif";
                         ctx.textAlign = "center";
@@ -3690,11 +3691,11 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     }}
 
                     if (Math.abs(dt) < 15) {{
-                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> тепловое движение хаотично по обе стороны границы раздела фаз, направленная диффузия и термо-ЭДС равны нулю.";
+                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> температура вдоль образца практически однородна, тепловое движение носителей хаотично в обе стороны — направленная диффузия и термоэлектрическое напряжение отсутствуют.";
                     }} else if (carrierMode === "h") {{
-                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> носители заряда p⁺ активнее движутся в более нагретой фазе и диффундируют через границу раздела фаз в холодную область, формируя встречное поле E_T.";
+                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> под действием градиента температуры дырки диффундируют из более нагретой области в холодную. В результате перераспределения зарядов возникает внутреннее электрическое поле E_T, направленное против диффузионного переноса. В режиме разомкнутой цепи электрическое поле компенсирует диффузионный ток, формируя термоэлектрическое напряжение.";
                     }} else {{
-                        diffNote.innerHTML = "<strong>Компенсация (эталонный свинец Pb, α ≈ 0):</strong> потоки противоположных носителей через границу раздела фаз взаимно компенсируются — суммарная термо-ЭДС близка к нулю.";
+                        diffNote.innerHTML = "<strong>Свинец Pb (условная компенсация, малый α в модели):</strong> в учебной модели вклады электронов и дырок условно скомпенсированы. В реальности коэффициент Зеебека свинца не является универсально нулевым — он мал, но зависит от температуры и выбранного материала сравнения.";
                     }}
 
                     requestAnimationFrame(drawDiff);
@@ -6850,7 +6851,7 @@ def render_stage_2() -> None:
         st.caption("Переключайте вкладки, изменяйте градиент температур ΔT и работы выхода металлов, чтобы наблюдать формирование внутреннего поля E_T и выравнивание уровня Ферми E_F.")
         components.html(
             build_carrier_diffusion_lab_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
-            height=505,
+            height=535,
         )
 
     st.markdown("### 2.3. Коэффициент Зеебека и материалы")
