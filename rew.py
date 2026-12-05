@@ -2116,12 +2116,13 @@ def _lerp_rgb(c1: tuple[int, int, int], c2: tuple[int, int, int], frac: float) -
     )
 
 
-def hot_junction_rgb(temp_c: float) -> tuple[str, str, float]:
+def temperature_to_rgb(temp_c: float) -> tuple[str, str, float]:
     """
-    Преобразует температуру рабочего спая T_раб в наглядный цвет свечения:
+    Единая цветовая шкала температур для обоих спаев (рабочего и холодного) и термоэлектродов:
     - отрицательные температуры (< 0 °C): глубокий криогенный синий → ледяной голубой;
     - 0…60 °C: ледяная бирюза → комнатный зелёный → тёплый янтарный;
-    - 60…1350 °C: оранжевый → ярко-красный → жёлто-белое каление.
+    - 60…1350 °C: янтарный (+80…100 °C) → оранжевый → ярко-красный → жёлто-белое каление.
+    При равенстве температур (T_раб = T_cold) оба спая и весь контур имеют одинаковый цвет.
     """
     stops = [
         (-210.0, (29, 78, 216)),    # криогенный синий
@@ -2130,6 +2131,7 @@ def hot_junction_rgb(temp_c: float) -> tuple[str, str, float]:
         (0.0,    (34, 211, 238)),   # 0 °C (ледяная бирюза)
         (25.0,   (34, 197, 94)),    # комнатная температура
         (80.0,   (234, 179, 8)),    # слабый нагрев (янтарный)
+        (150.0,  (245, 158, 11)),   # нагрев ~100–150 °C (тёплый янтарно-оранжевый)
         (300.0,  (249, 115, 22)),   # умеренный нагрев (оранжевый)
         (600.0,  (239, 68, 68)),    # сильный нагрев (красный)
         (950.0,  (255, 140, 20)),   # яркое каление
@@ -2156,16 +2158,14 @@ def hot_junction_rgb(temp_c: float) -> tuple[str, str, float]:
     return hex_col, emissive, intensity
 
 
+def hot_junction_rgb(temp_c: float) -> tuple[str, str, float]:
+    """Возвращает цвет рабочего спая по единой температурной шкале temperature_to_rgb."""
+    return temperature_to_rgb(temp_c)
+
+
 def cold_junction_rgb(temp_c: float) -> tuple[str, str, float]:
-    """Преобразует температуру холодного спая T_cold в оттенки синего/голубого."""
-    norm = float(np.clip((temp_c + 50.0) / 150.0, 0.0, 1.0))
-    r = int(15 + 65 * norm)
-    g = int(110 + 115 * norm)
-    b = int(255 - 35 * norm)
-    hex_col = f"0x{r:02x}{g:02x}{b:02x}"
-    emissive = f"0x00{int(g * 0.7):02x}{int(b * 0.9):02x}"
-    intensity = float(0.45 + 0.4 * (1.0 - norm))
-    return hex_col, emissive, intensity
+    """Возвращает цвет холодного спая по единой температурной шкале temperature_to_rgb."""
+    return temperature_to_rgb(temp_c)
 
 
 def configure_adaptive_plotly_layout(
@@ -2373,10 +2373,32 @@ def render_3d_stand1_gradient(
     Проверяет наличие THREE и THREE.OrbitControls отдельно и перехватывает ошибки создания WebGLRenderer
     с автоматическим переходом на векторную 2D SVG-схему.
     """
-    hot_hex, hot_emissive, hot_int = hot_junction_rgb(t_hot)
-    cold_hex, cold_emissive, cold_int = cold_junction_rgb(t_cold)
+    hot_hex, hot_emissive, hot_int = temperature_to_rgb(t_hot)
+    cold_hex, cold_emissive, cold_int = temperature_to_rgb(t_cold)
     hot_css = "#" + hot_hex[2:]
     cold_css = "#" + cold_hex[2:]
+
+    num_wire_segs = 24
+    seg_colors_js = []
+    seg_ints_js = []
+    for seg_i in range(num_wire_segs):
+        frac_s = seg_i / (num_wire_segs - 1)
+        t_seg = float(t_cold + frac_s * (t_hot - t_cold))
+        s_hex, _, s_int = temperature_to_rgb(t_seg)
+        seg_colors_js.append(s_hex)
+        seg_ints_js.append(round(0.24 + 0.34 * float(np.clip(s_int / 1.4, 0.0, 1.0)), 3))
+    seg_colors_js_str = "[" + ", ".join(seg_colors_js) + "]"
+    seg_ints_js_str = "[" + ", ".join(str(v) for v in seg_ints_js) + "]"
+
+    svg_grad_stops = []
+    for stop_idx in range(7):
+        stop_frac = stop_idx / 6.0
+        t_stop = float(t_cold + stop_frac * (t_hot - t_cold))
+        st_hex, _, _ = temperature_to_rgb(t_stop)
+        svg_grad_stops.append(
+            f'<stop offset="{int(round(stop_frac * 100))}%" style="stop-color:#{st_hex[2:]};stop-opacity:1" />'
+        )
+    svg_grad_stops_html = "".join(svg_grad_stops)
     is_light = (theme_mode == "Светлая (дневная)")
     border_col = ("#b91c1c" if is_light else "#ff2a2a") if fault_state != "Норма" else ("#0369a1" if is_light else "#00b4d8")
     scene_bg_css = "#f1f5f9" if is_light else "#0e1117"
@@ -2450,8 +2472,7 @@ def render_3d_stand1_gradient(
             <svg width="320" height="360" viewBox="0 0 320 360">
                 <defs>
                     <linearGradient id="gradWire" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" style="stop-color:{cold_css};stop-opacity:1" />
-                        <stop offset="100%" style="stop-color:{hot_css};stop-opacity:1" />
+                        {svg_grad_stops_html}
                     </linearGradient>
                 </defs>
                 <rect x="85" y="45" width="150" height="36" rx="6" fill="{cold_css}" stroke="{svg_stroke_css}" stroke-width="1.5"/>
@@ -2524,11 +2545,11 @@ def render_3d_stand1_gradient(
                     dirLight.position.set(5, 8, 6);
                     scene.add(dirLight);
 
-                    const hotLight = new THREE.PointLight({hot_emissive}, {hot_int * 1.8}, 6);
+                    const hotLight = new THREE.PointLight({hot_emissive}, {hot_int * 1.7}, 6);
                     hotLight.position.set(0, -2.1, 0.5);
                     scene.add(hotLight);
 
-                    const coldLight = new THREE.PointLight({cold_emissive}, {cold_int * 1.6}, 6);
+                    const coldLight = new THREE.PointLight({cold_emissive}, {cold_int * 1.7}, 6);
                     coldLight.position.set(0, 2.0, 0.5);
                     scene.add(coldLight);
 
@@ -2536,7 +2557,7 @@ def render_3d_stand1_gradient(
 
                     const coldMat = new THREE.MeshStandardMaterial({{
                         color: {cold_hex}, emissive: {cold_emissive},
-                        emissiveIntensity: {cold_int * 0.65}, metalness: 0.5, roughness: 0.25
+                        emissiveIntensity: {cold_int * 0.9}, metalness: 0.42, roughness: 0.22
                     }});
                     const coldBlock = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 0.85), coldMat);
                     coldBlock.position.set(0, 2.05, 0);
@@ -2551,20 +2572,20 @@ def render_3d_stand1_gradient(
                     rightTerm.position.set(0.65, 2.45, 0);
                     group.add(rightTerm);
 
-                    const cCold = new THREE.Color({cold_hex});
-                    const cHot = new THREE.Color({hot_hex});
-                    const numSegs = 24;
+                    const segColors = {seg_colors_js_str};
+                    const segInts = {seg_ints_js_str};
+                    const numSegs = segColors.length;
                     const yTop = 1.75;
                     const yBot = -1.95;
 
                     for (let i = 0; i < numSegs; i++) {{
                         const tFrac = i / (numSegs - 1);
-                        const segColor = cCold.clone().lerp(cHot, tFrac);
+                        const segColor = new THREE.Color(segColors[i]);
                         const segMat = new THREE.MeshStandardMaterial({{
                             color: segColor,
                             emissive: segColor,
-                            emissiveIntensity: 0.22 + 0.35 * tFrac,
-                            metalness: 0.7,
+                            emissiveIntensity: segInts[i],
+                            metalness: 0.65,
                             roughness: 0.25
                         }});
 
