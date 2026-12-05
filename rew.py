@@ -3407,14 +3407,24 @@ def build_seebeck_1821_interactive_html(theme_mode: str = "Светлая (дн�
 
 def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (дневная)") -> str:
     """
-    Интерактивный симулятор микрофизики для Этапа 2 теории:
-    Вкладка 1 — динамическое движение носителей заряда вдоль температурного градиента и встречное поле E_T
-                (p-полупроводник и Свинец Pb как модельное приближение; без символов +/− по краям);
-    Вкладка 2 — контакт двух металлов, потенциальные ямы с осями измерений (E, эВ и x),
-                выравнивание уровня Ферми E_F и внешняя КРП.
+    Научно-физический интерактивный модуль для Этапа 2 теории:
+    Вкладка 1 — качественная модель диффузии носителей заряда в температурном градиенте
+                (p-полупроводник, n-полупроводник, сравнение p- и n-типа), раздельное
+                отображение движения частиц, условного тока J_дифф и внутреннего поля E_T
+                в режиме разомкнутой цепи (J = 0), а также иллюстративный профиль
+                перераспределения без фиктивных процентов;
+    Вкладка 2 — физическая схема контакта двух металлов (x = 0, граница A–B, приповерхностное
+                экранирование) + энергетическая диаграмма (Стадия 1: До контакта,
+                Стадия 2: Соприкосновение, Стадия 3: Равновесие) + принципиальное
+                разделение контактной разности потенциалов (КРП) и термо-ЭДС термопары.
     """
     tk = _get_widget_theme_tokens(theme_mode)
     active_fg = "#ffffff" if tk["is_light"] else "#0b111a"
+    col_part_vec = "#7e22ce" if tk["is_light"] else "#c084fc"
+    col_curr_vec = "#0f766e" if tk["is_light"] else "#2dd4bf"
+    col_field_vec = "#dc2626" if tk["is_light"] else "#fb7185"
+    col_hole = "#ea580c"
+    col_elec = "#0284c7"
     return f"""
     <!DOCTYPE html>
     <html>
@@ -3425,10 +3435,10 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
             body {{
                 background: {tk["card"]}; color: {tk["text"]};
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-                padding: 12px;
+                padding: 10px 12px;
             }}
             .tabs {{
-                display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+                display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px;
             }}
             .tab-btn {{
                 padding: 6px 12px; border-radius: 8px;
@@ -3442,108 +3452,236 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
             .panel {{ display: none; }}
             .panel.active {{ display: block; }}
             .bar {{
-                display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
-                justify-content: space-between; margin-bottom: 10px;
+                display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center;
+                justify-content: space-between; margin-bottom: 8px;
                 background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
-                border-radius: 8px; padding: 8px 10px;
+                border-radius: 8px; padding: 7px 10px;
+            }}
+            .bar-col {{
+                display: flex; flex-direction: column; gap: 6px; width: 100%;
             }}
             .chip-row {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }}
             .chip {{
-                padding: 5px 10px; border-radius: 7px; border: 1px solid {tk["border_soft"]};
+                padding: 4px 9px; border-radius: 7px; border: 1px solid {tk["border_soft"]};
                 background: {tk["bg"]}; color: {tk["text"]}; font-size: 11.5px; font-weight: 700; cursor: pointer;
             }}
+            .chip:hover {{ border-color: {tk["accent"]}; }}
             .chip.active {{
                 background: {tk["accent"]}; border-color: {tk["accent"]};
                 color: {active_fg};
             }}
-            .slider-wrap {{ min-width: 205px; flex: 1; max-width: 310px; }}
+            .chip-primary {{
+                background: {tk["ok_soft"]}; border-color: {tk["ok"]}; color: {tk["text"]};
+            }}
+            .slider-row {{
+                display: flex; flex-wrap: wrap; gap: 10px; align-items: center; width: 100%;
+            }}
+            .slider-wrap {{ min-width: 190px; flex: 1; }}
             .slider-wrap label {{
-                display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 3px;
+                display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 700; margin-bottom: 2px;
             }}
             input[type="range"] {{ width: 100%; accent-color: {tk["accent"]}; cursor: pointer; }}
+            .legend-strip {{
+                display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+                font-size: 11px; color: {tk["muted"]}; margin-bottom: 6px;
+                padding: 4px 8px; background: {tk["bg"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 7px;
+            }}
+            .lg-item {{ display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }}
+            .lg-dot {{
+                display: inline-flex; align-items: center; justify-content: center;
+                width: 15px; height: 15px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 800;
+            }}
+            .lg-line {{ display: inline-block; width: 18px; height: 3px; border-radius: 2px; }}
             canvas#cvDiff {{
-                width: 100%; height: 312px; display: block;
+                width: 100%; height: 392px; display: block;
                 background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
             }}
             canvas#cvFermi {{
-                width: 100%; height: 265px; display: block;
+                width: 100%; height: 382px; display: block;
                 background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; border-radius: 10px;
             }}
             .note {{
-                margin-top: 8px; font-size: 12px; color: {tk["muted"]}; line-height: 1.45;
+                margin-top: 7px; font-size: 11.8px; color: {tk["muted"]}; line-height: 1.45;
+                background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 8px; padding: 8px 10px;
             }}
             .note strong {{ color: {tk["text"]}; }}
+            .sub-caption {{ font-size: 11px; color: {tk["muted"]}; line-height: 1.35; }}
+            .distinction-box {{
+                margin-top: 8px; background: {tk["bg"]}; border: 1px solid {tk["border"]};
+                border-left: 4px solid {tk["accent"]}; border-radius: 8px; padding: 8px 10px;
+            }}
+            .distinction-title {{
+                font-size: 12px; font-weight: 800; color: {tk["text"]}; margin-bottom: 6px;
+                display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
+            }}
+            .dist-grid {{
+                display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px;
+            }}
+            @media (max-width: 560px) {{ .dist-grid {{ grid-template-columns: 1fr; }} }}
+            .dist-card {{
+                background: {tk["nested"]}; border: 1px solid {tk["border_soft"]};
+                border-radius: 7px; padding: 7px 9px; font-size: 11.3px; line-height: 1.4; color: {tk["muted"]};
+            }}
+            .dist-card strong {{ color: {tk["text"]}; }}
+            .val-badge {{
+                display: inline-block; padding: 1px 6px; border-radius: 5px; font-weight: 800;
+                background: {tk["bg"]}; border: 1px solid {tk["border_soft"]}; color: {tk["text"]};
+            }}
         </style>
     </head>
     <body>
         <div class="tabs">
             <button type="button" class="tab-btn active" id="tabDiffBtn">⚛️ 1. Диффузия носителей и поле E_T</button>
-            <button type="button" class="tab-btn" id="tabFermiBtn">🔋 2. Контакт двух металлов и уровень Ферми</button>
+            <button type="button" class="tab-btn" id="tabFermiBtn">🔋 2. Контакт двух металлов и отличие КРП от термо-ЭДС</button>
         </div>
 
+        <!-- ==================== ВКЛАДКА 1: ДИФФУЗИЯ НОСИТЕЛЕЙ ==================== -->
         <div id="panelDiff" class="panel active">
             <div class="bar">
-                <div class="chip-row">
-                    <button type="button" class="chip active" data-mode="h">p-полупроводник (дырочная проводимость, α &gt; 0)</button>
-                    <button type="button" class="chip" data-mode="pb">Свинец Pb (условная компенсация, малый α в модели)</button>
-                    <button type="button" class="chip" id="toggleAnimBtn">⏸ Пауза</button>
-                </div>
-                <div class="slider-wrap">
-                    <label><span>Перепад ΔT = T₁ − T₂:</span><span id="diffDtLbl" style="color:{tk["hot"]}">+160 °C</span></label>
-                    <input id="diffDtRng" type="range" min="-250" max="350" step="10" value="160"/>
+                <div class="bar-col">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px;">
+                        <div class="chip-row">
+                            <button type="button" class="chip active" data-mode="p">1. p-полупроводник (дырки +, α &gt; 0)</button>
+                            <button type="button" class="chip" data-mode="n">2. n-полупроводник (электроны −, α &lt; 0)</button>
+                            <button type="button" class="chip" data-mode="compare">3. Сравнение p- и n-типа</button>
+                        </div>
+                        <button type="button" class="chip" id="toggleAnimBtn">⏸ Пауза</button>
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-wrap">
+                            <label>
+                                <span>Градиент ΔT = T₁ (слева) − T₂ (справа):</span>
+                                <span id="diffDtLbl" style="color:{tk["hot"]}">+160 °C</span>
+                            </label>
+                            <input id="diffDtRng" type="range" min="-250" max="350" step="10" value="160"/>
+                        </div>
+                        <div class="chip-row">
+                            <button type="button" class="chip" id="btnDtPos">ΔT &gt; 0 (+160)</button>
+                            <button type="button" class="chip" id="btnDtZero">ΔT = 0</button>
+                            <button type="button" class="chip" id="btnDtNeg">ΔT &lt; 0 (−160)</button>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <canvas id="cvDiff" width="700" height="312"></canvas>
+
+            <div class="legend-strip">
+                <span class="lg-item"><span class="lg-dot" style="background:{col_hole}">+</span> Дырки (q = +e)</span>
+                <span class="lg-item"><span class="lg-dot" style="background:{col_elec}">−</span> Электроны (q = −e)</span>
+                <span class="lg-item"><span class="lg-line" style="background:{col_part_vec}"></span> Движение частиц (диффузия)</span>
+                <span class="lg-item"><span class="lg-line" style="background:{col_curr_vec}"></span> Условный ток J_дифф</span>
+                <span class="lg-item"><span class="lg-line" style="background:{col_field_vec}"></span> Внутреннее поле E_T</span>
+            </div>
+
+            <canvas id="cvDiff" width="700" height="392"></canvas>
             <div id="diffNote" class="note"></div>
         </div>
 
+        <!-- ==================== ВКЛАДКА 2: КОНТАКТ ДВУХ МЕТАЛЛОВ ==================== -->
         <div id="panelFermi" class="panel">
             <div class="bar">
-                <div class="chip-row">
-                    <button type="button" class="chip" data-pair="4.5,4.3">ТХА (Хромель / Алюмель)</button>
-                    <button type="button" class="chip" data-pair="4.5,4.7">ТЖК (Железо / Константан)</button>
-                    <button type="button" class="chip" data-pair="4.65,4.7">ТМК (Медь / Константан)</button>
-                    <button type="button" class="chip active" data-pair="4.2,5.1">Учебный контраст (4.2 / 5.1 эВ)</button>
+                <div class="bar-col">
+                    <div class="chip-row">
+                        <button type="button" class="chip" data-pair="4.50,4.30" data-names="Хромель,Алюмель" data-alpha="24.0,-17.0" data-approx="1">ТХА (Хромель / Алюмель)</button>
+                        <button type="button" class="chip" data-pair="4.50,4.70" data-names="Железо,Константан" data-alpha="16.0,-35.0" data-approx="1">ТЖК (Железо / Константан)</button>
+                        <button type="button" class="chip" data-pair="4.65,4.70" data-names="Медь,Константан" data-alpha="1.8,-35.0" data-approx="1">ТМК (Медь / Константан)</button>
+                        <button type="button" class="chip active" data-pair="4.20,5.10" data-names="Металл A,Металл B" data-alpha="20.0,-20.0" data-approx="0">Учебный контраст (4.20 / 5.10 эВ)</button>
+                        <button type="button" class="chip" data-pair="4.50,4.50" data-names="Металл A,Металл B" data-alpha="15.0,-15.0" data-approx="0">Равные Φ (4.50 / 4.50 эВ)</button>
+                    </div>
+                    <div class="sub-caption">
+                        *Работы выхода Φ (эВ) сплавов (хромель, алюмель, константан) зависят от состава и состояния поверхности; в модели используются приближённые учебные параметры.
+                    </div>
+                    <div class="slider-row">
+                        <div class="slider-wrap">
+                            <label><span id="a1Title">Работа выхода Φ_A (Металл A):</span><span id="a1Lbl" style="color:{tk["accent"]}">4.20 эВ</span></label>
+                            <input id="a1Rng" type="range" min="2.20" max="5.80" step="0.05" value="4.20"/>
+                        </div>
+                        <div class="slider-wrap">
+                            <label><span id="a2Title">Работа выхода Φ_B (Металл B):</span><span id="a2Lbl" style="color:{tk["hot"]}">5.10 эВ</span></label>
+                            <input id="a2Rng" type="range" min="2.20" max="5.80" step="0.05" value="5.10"/>
+                        </div>
+                    </div>
                 </div>
             </div>
+
             <div class="bar">
-                <div class="slider-wrap">
-                    <label><span>Работа выхода A_в1 (Металл А):</span><span id="a1Lbl" style="color:{tk["accent"]}">4.20 эВ</span></label>
-                    <input id="a1Rng" type="range" min="2.2" max="5.8" step="0.05" value="4.2"/>
+                <div class="chip-row">
+                    <button type="button" class="chip" id="stageBtn1" data-stage="1">Стадия 1: До контакта</button>
+                    <button type="button" class="chip" id="stageBtn2" data-stage="2">Стадия 2: Соприкосновение</button>
+                    <button type="button" class="chip active" id="stageBtn3" data-stage="3">Стадия 3: Равновесие</button>
                 </div>
-                <div class="slider-wrap">
-                    <label><span>Работа выхода A_в2 (Металл B):</span><span id="a2Lbl" style="color:{tk["hot"]}">5.10 эВ</span></label>
-                    <input id="a2Rng" type="range" min="2.2" max="5.8" step="0.05" value="5.1"/>
+                <button type="button" class="chip chip-primary" id="btnPlayProcess">▶ Показать процесс (1 → 2 → 3)</button>
+            </div>
+
+            <canvas id="cvFermi" width="700" height="382"></canvas>
+            <div id="fermiNote" class="note"></div>
+
+            <div class="distinction-box" id="krpVsSeebeckBox">
+                <div class="distinction-title">
+                    <span>⚖️ Принципиальное отличие: контактная разность потенциалов (КРП) ≠ термо-ЭДС термопары</span>
+                    <div class="chip-row">
+                        <button type="button" class="chip" id="btnTcEq">T_h = T_c (равновесие)</button>
+                        <button type="button" class="chip" id="btnTcSwap">🔁 Поменять T_h ↔ T_c</button>
+                    </div>
+                </div>
+                <div class="slider-row">
+                    <div class="slider-wrap">
+                        <label><span>Горячий спай T_h:</span><span id="thLbl" style="color:{tk["hot"]}">320 °C</span></label>
+                        <input id="thRng" type="range" min="-50" max="500" step="10" value="320"/>
+                    </div>
+                    <div class="slider-wrap">
+                        <label><span>Холодный спай T_c:</span><span id="tcLbl" style="color:{tk["cold"]}">20 °C</span></label>
+                        <input id="tcRng" type="range" min="-50" max="500" step="10" value="20"/>
+                    </div>
+                </div>
+                <div class="dist-grid">
+                    <div class="dist-card" id="krpSummaryCard"></div>
+                    <div class="dist-card" id="seebeckSummaryCard"></div>
                 </div>
             </div>
-            <canvas id="cvFermi" width="700" height="265"></canvas>
-            <div id="fermiNote" class="note"></div>
         </div>
 
         <script>
             (function() {{
+                const reducedMotion = Boolean(
+                    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                );
+
+                // -------------------- НАВИГАЦИЯ ПО ВКЛАДКАМ --------------------
                 const tabDiffBtn = document.getElementById("tabDiffBtn");
                 const tabFermiBtn = document.getElementById("tabFermiBtn");
                 const panelDiff = document.getElementById("panelDiff");
                 const panelFermi = document.getElementById("panelFermi");
 
                 tabDiffBtn.onclick = () => {{
-                    tabDiffBtn.classList.add("active"); tabFermiBtn.classList.remove("active");
-                    panelDiff.classList.add("active"); panelFermi.classList.remove("active");
+                    tabDiffBtn.classList.add("active");
+                    tabFermiBtn.classList.remove("active");
+                    panelDiff.classList.add("active");
+                    panelFermi.classList.remove("active");
                 }};
                 tabFermiBtn.onclick = () => {{
-                    tabFermiBtn.classList.add("active"); tabDiffBtn.classList.remove("active");
-                    panelFermi.classList.add("active"); panelDiff.classList.remove("active");
+                    tabFermiBtn.classList.add("active");
+                    tabDiffBtn.classList.remove("active");
+                    panelFermi.classList.add("active");
+                    panelDiff.classList.remove("active");
                     drawFermi();
                 }};
 
-                let carrierMode = "h";
-                let isPlaying = true;
+                // ==================== ВКЛАДКА 1: ДИФФУЗИЯ НОСИТЕЛЕЙ ====================
+                let carrierMode = "p";
+                let isPlayingDiff = !reducedMotion;
                 const toggleAnimBtn = document.getElementById("toggleAnimBtn");
+                toggleAnimBtn.textContent = isPlayingDiff ? "⏸ Пауза" : "▶ Старт";
                 toggleAnimBtn.onclick = () => {{
-                    isPlaying = !isPlaying;
-                    toggleAnimBtn.textContent = isPlaying ? "⏸ Пауза" : "▶ Старт";
+                    isPlayingDiff = !isPlayingDiff;
+                    toggleAnimBtn.textContent = isPlayingDiff ? "⏸ Пауза" : "▶ Старт";
                 }};
+
+                const diffRng = document.getElementById("diffDtRng");
+                const diffLbl = document.getElementById("diffDtLbl");
+                const diffNote = document.getElementById("diffNote");
+                const cvDiff = document.getElementById("cvDiff");
 
                 document.querySelectorAll("#panelDiff .chip[data-mode]").forEach(btn => {{
                     btn.onclick = () => {{
@@ -3552,54 +3690,313 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                         carrierMode = btn.dataset.mode;
                     }};
                 }});
-                const diffRng = document.getElementById("diffDtRng");
-                const diffLbl = document.getElementById("diffDtLbl");
-                const diffNote = document.getElementById("diffNote");
-                const cvDiff = document.getElementById("cvDiff");
+                document.getElementById("btnDtPos").onclick = () => {{ diffRng.value = 160; }};
+                document.getElementById("btnDtZero").onclick = () => {{ diffRng.value = 0; }};
+                document.getElementById("btnDtNeg").onclick = () => {{ diffRng.value = -160; }};
 
-                function targetXForBeta(u, beta) {{
-                    if (Math.abs(beta) < 0.05) return 0.04 + 0.92 * u;
-                    const frac = Math.log(1 + u * (Math.exp(beta) - 1)) / beta;
-                    return 0.04 + 0.92 * frac;
-                }}
-
-                function densityNorm(s, beta) {{
-                    if (Math.abs(beta) < 0.05) return 1.0;
-                    return (beta * Math.exp(beta * s)) / (Math.exp(beta) - 1);
-                }}
-
-                const N_PTS = 42;
-                const initBeta = (Number(diffRng.value) / 350) * 2.8;
-                const pts = Array.from({{length: N_PTS}}, (_, i) => {{
-                    const uAll = (i + 0.5) / N_PTS;
-                    const kind = i % 2 === 0 ? "e" : "h";
-                    const halfIdx = Math.floor(i / 2);
-                    const uKind = (halfIdx + 0.5) / (N_PTS / 2);
-                    const yBase = 0.14 + (((i * 0.61803398875) % 1) * 0.72);
-                    const x0 = targetXForBeta(uAll, initBeta);
+                function computeCarrierPhysics(type, dt) {{
+                    const isIso = Math.abs(dt) < 5;
+                    const diffDir = isIso ? 0 : (dt > 0 ? 1 : -1); // +1: вправо (→), -1: влево (←)
+                    if (type === "p") {{
+                        return {{
+                            isIso: isIso,
+                            particleDir: diffDir,
+                            jDiffDir: diffDir,
+                            jDriftDir: -diffDir,
+                            fieldDir: -diffDir,
+                            leftCharge: isIso ? "0" : (dt > 0 ? "−δq" : "+δq"),
+                            rightCharge: isIso ? "0" : (dt > 0 ? "+δq" : "−δq"),
+                            coldPolarity: isIso ? "0" : "+",
+                            uRightMinusLeftSign: isIso ? 0 : (dt > 0 ? 1 : -1)
+                        }};
+                    }}
                     return {{
-                        uAll: uAll,
-                        uKind: uKind,
-                        xBase: x0,
-                        x: x0,
-                        yBase: yBase,
-                        y: yBase,
-                        ph: i * 1.13,
-                        pyPh: i * 1.71,
-                        seed: i * 2.37,
-                        kind: kind
+                        isIso: isIso,
+                        particleDir: diffDir,
+                        jDiffDir: -diffDir,
+                        jDriftDir: diffDir,
+                        fieldDir: diffDir,
+                        leftCharge: isIso ? "0" : (dt > 0 ? "+δq" : "−δq"),
+                        rightCharge: isIso ? "0" : (dt > 0 ? "−δq" : "+δq"),
+                        coldPolarity: isIso ? "0" : "−",
+                        uRightMinusLeftSign: isIso ? 0 : (dt > 0 ? -1 : 1)
                     }};
-                }});
+                }}
 
-                let lastTs = 0;
+                function schematicProfile(s, dt, ampScale) {{
+                    if (Math.abs(dt) < 5) return 1.0;
+                    const tilt = (dt / 350) * ampScale;
+                    return 1.0 + tilt * Math.tanh((s - 0.5) * 2.4) / Math.tanh(1.2);
+                }}
+
+                function targetXForTilt(u, tilt) {{
+                    if (Math.abs(tilt) < 0.01) return 0.05 + 0.90 * u;
+                    // Мягкое качественное смещение частиц без искусственного скопления всех носителей в один край
+                    const frac = u - 0.14 * tilt * Math.sin(Math.PI * u);
+                    return 0.05 + 0.90 * Math.max(0.0, Math.min(1.0, frac));
+                }}
+
+                function makeParticlePool(count, seedOffset) {{
+                    return Array.from({{length: count}}, (_, i) => ({{
+                        u: (i + 0.5) / count,
+                        xBase: 0.05 + 0.90 * ((i + 0.5) / count),
+                        x: 0.05 + 0.90 * ((i + 0.5) / count),
+                        yBase: 0.16 + (((i * 0.61803398875 + seedOffset) % 1) * 0.68),
+                        y: 0.5,
+                        ph: i * 1.17 + seedOffset * 4.0,
+                        pyPh: i * 1.63 + seedOffset * 2.5,
+                        seed: i * 2.13
+                    }}));
+                }}
+
+                const poolP = makeParticlePool(28, 0.11);
+                const poolN = makeParticlePool(28, 0.57);
+
+                function drawArrow(ctx, x1, y1, x2, y2, color, lw, dashed) {{
+                    ctx.save();
+                    ctx.strokeStyle = color;
+                    ctx.fillStyle = color;
+                    ctx.lineWidth = lw || 2.2;
+                    if (dashed) ctx.setLineDash([5, 3]);
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    const ang = Math.atan2(y2 - y1, x2 - x1);
+                    const hl = 8.5;
+                    ctx.beginPath();
+                    ctx.moveTo(x2, y2);
+                    ctx.lineTo(x2 - hl * Math.cos(ang - 0.45), y2 - hl * Math.sin(ang - 0.45));
+                    ctx.lineTo(x2 - hl * Math.cos(ang + 0.45), y2 - hl * Math.sin(ang + 0.45));
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }}
+
+                function drawTempHeader(ctx, padX, boxW, dt) {{
+                    const midX = padX + boxW / 2;
+                    const isIso = Math.abs(dt) < 5;
+                    const leftWarm = dt > 0;
+                    ctx.font = "bold 11.5px sans-serif";
+                    if (isIso) {{
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Левый край: T₁ = T₂", padX, 15);
+                        ctx.textAlign = "right";
+                        ctx.fillText("Правый край: T₂ = T₁", padX + boxW, 15);
+                    }} else {{
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
+                        ctx.fillText(leftWarm ? "Горячая область (T₁ > T₂)" : "Холодная область (T₁ < T₂)", padX, 15);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
+                        ctx.fillText(leftWarm ? "Холодная область (T₂ < T₁)" : "Горячая область (T₂ > T₁)", padX + boxW, 15);
+                    }}
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText("Условная граница областей", midX, 15);
+
+                    // Чёткая температурная шкала над образцом
+                    const barY = 21, barH = 7;
+                    const tGrad = ctx.createLinearGradient(padX, 0, padX + boxW, 0);
+                    if (isIso) {{
+                        tGrad.addColorStop(0, "#94a3b8");
+                        tGrad.addColorStop(1, "#94a3b8");
+                    }} else if (leftWarm) {{
+                        tGrad.addColorStop(0, "#dc2626");
+                        tGrad.addColorStop(0.5, "#cbd5e1");
+                        tGrad.addColorStop(1, "#0284c7");
+                    }} else {{
+                        tGrad.addColorStop(0, "#0284c7");
+                        tGrad.addColorStop(0.5, "#cbd5e1");
+                        tGrad.addColorStop(1, "#dc2626");
+                    }}
+                    ctx.fillStyle = tGrad;
+                    ctx.fillRect(padX, barY, boxW, barH);
+                    ctx.strokeStyle = "{tk["border_soft"]}";
+                    ctx.lineWidth = 0.8;
+                    ctx.strokeRect(padX, barY, boxW, barH);
+                }}
+
+                function drawSampleStrip(ctx, x0, y0, bw, bh, type, dt, pool, stepScale, ampTilt) {{
+                    const isIso = Math.abs(dt) < 5;
+                    const leftWarm = dt > 0;
+                    const midX = x0 + bw / 2;
+                    const ph = computeCarrierPhysics(type, dt);
+
+                    // Температурный фон образца
+                    const str = Math.min(0.28, Math.abs(dt) / 1100 + 0.06);
+                    const grad = ctx.createLinearGradient(x0, 0, x0 + bw, 0);
+                    if (isIso) {{
+                        grad.addColorStop(0, "rgba(148, 163, 184, 0.14)");
+                        grad.addColorStop(1, "rgba(148, 163, 184, 0.14)");
+                    }} else if (leftWarm) {{
+                        grad.addColorStop(0, `rgba(220, 38, 38, ${{str + 0.05}})`);
+                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.06)");
+                        grad.addColorStop(1, `rgba(2, 132, 199, ${{str + 0.05}})`);
+                    }} else {{
+                        grad.addColorStop(0, `rgba(2, 132, 199, ${{str + 0.05}})`);
+                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.06)");
+                        grad.addColorStop(1, `rgba(220, 38, 38, ${{str + 0.05}})`);
+                    }}
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(x0, y0, bw, bh);
+                    ctx.strokeStyle = "{tk["border"]}";
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x0, y0, bw, bh);
+
+                    // Условная вертикальная граница
+                    ctx.save();
+                    ctx.setLineDash([4, 4]);
+                    ctx.strokeStyle = "{tk["border"]}";
+                    ctx.lineWidth = 1.1;
+                    ctx.beginPath();
+                    ctx.moveTo(midX, y0 + 2);
+                    ctx.lineTo(midX, y0 + bh - 2);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Краевые метки знака зарядового вклада (+δq / −δq)
+                    if (!isIso) {{
+                        const drawEndBadge = (bx, txt, isPos) => {{
+                            ctx.save();
+                            ctx.fillStyle = isPos ? "rgba(234, 88, 12, 0.18)" : "rgba(2, 132, 199, 0.18)";
+                            ctx.strokeStyle = isPos ? "{col_hole}" : "{col_elec}";
+                            ctx.lineWidth = 1.1;
+                            ctx.fillRect(bx - 16, y0 + 4, 32, 16);
+                            ctx.strokeRect(bx - 16, y0 + 4, 32, 16);
+                            ctx.fillStyle = "{tk["text"]}";
+                            ctx.font = "bold 10px sans-serif";
+                            ctx.textAlign = "center";
+                            ctx.fillText(txt, bx, y0 + 15);
+                            ctx.restore();
+                        }};
+                        drawEndBadge(x0 + 20, ph.leftCharge, ph.leftCharge.startsWith("+"));
+                        drawEndBadge(x0 + bw - 20, ph.rightCharge, ph.rightCharge.startsWith("+"));
+                    }}
+
+                    // Движение и качественное перераспределение носителей
+                    const tiltVal = isIso ? 0 : (dt / 350) * ampTilt;
+                    const relax = Math.min(1.0, 0.11 * stepScale);
+                    const isHole = (type === "p");
+
+                    pool.forEach(pt => {{
+                        const xT = targetXForTilt(pt.u, tiltVal);
+                        pt.xBase += (xT - pt.xBase) * relax;
+                        const localWarm = isIso ? 0.5 : (leftWarm ? (1.0 - pt.xBase) : pt.xBase);
+                        const thermalAmp = 0.45 + localWarm * 1.15;
+                        if (isPlayingDiff) {{
+                            pt.ph += 0.052 * thermalAmp * stepScale;
+                            pt.pyPh += 0.044 * thermalAmp * stepScale;
+                        }}
+                        const dxJ = Math.sin(pt.ph) * 0.018 * thermalAmp;
+                        const dyJ = Math.cos(pt.pyPh) * 0.055 * thermalAmp;
+                        pt.x = Math.max(0.05, Math.min(0.95, pt.xBase + dxJ));
+                        pt.y = Math.max(0.22, Math.min(0.88, pt.yBase + dyJ));
+
+                        const px = x0 + 12 + pt.x * (bw - 24);
+                        const py = y0 + 8 + pt.y * (bh - 16);
+                        ctx.beginPath();
+                        ctx.arc(px, py, 5.8, 0, Math.PI * 2);
+                        ctx.fillStyle = isHole ? "{col_hole}" : "{col_elec}";
+                        ctx.fill();
+                        ctx.fillStyle = "#ffffff";
+                        ctx.font = "bold 9.5px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText(isHole ? "+" : "−", px, py + 3.2);
+                    }});
+                }}
+
+                function drawSchematicCurveBox(ctx, x0, y0, bw, bh, type, dt, ampScale, titleText) {{
+                    const isIso = Math.abs(dt) < 5;
+                    const leftWarm = dt > 0;
+                    const midX = x0 + bw / 2;
+                    const isHole = (type === "p");
+                    const col = isHole ? "{col_hole}" : "{col_elec}";
+                    const fillRgba = isHole ? "rgba(234, 88, 12, 0.14)" : "rgba(2, 132, 199, 0.14)";
+                    const baseLbl = isHole ? "p₀" : "n₀";
+
+                    ctx.font = "bold 10.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText(titleText, x0, y0 - 5);
+
+                    ctx.fillStyle = "rgba(148, 163, 184, 0.06)";
+                    ctx.fillRect(x0, y0, bw, bh);
+                    ctx.strokeStyle = "{tk["border_soft"]}";
+                    ctx.lineWidth = 1.0;
+                    ctx.strokeRect(x0, y0, bw, bh);
+
+                    // Вертикальная граница и базовая линия равновесия p0 / n0
+                    ctx.save();
+                    ctx.setLineDash([3, 4]);
+                    ctx.strokeStyle = "{tk["border_soft"]}";
+                    ctx.beginPath();
+                    ctx.moveTo(midX, y0 + 2);
+                    ctx.lineTo(midX, y0 + bh - 2);
+                    ctx.stroke();
+
+                    const mapY = (v) => y0 + bh * 0.52 - (v - 1.0) * (bh * 0.85);
+                    const yBase = mapY(1.0);
+                    ctx.setLineDash([5, 4]);
+                    ctx.strokeStyle = "{tk["muted"]}";
+                    ctx.globalAlpha = 0.65;
+                    ctx.beginPath();
+                    ctx.moveTo(x0 + 2, yBase);
+                    ctx.lineTo(x0 + bw - 2, yBase);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    ctx.font = "bold 9.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText(baseLbl + " (усл.)", x0 + 5, yBase - 4);
+
+                    // Кривая схематического перераспределения
+                    const N = 40;
+                    ctx.beginPath();
+                    for (let k = 0; k <= N; k++) {{
+                        const s = k / N;
+                        const cx = x0 + s * bw;
+                        const cy = mapY(schematicProfile(s, dt, ampScale));
+                        if (k === 0) ctx.moveTo(cx, cy);
+                        else ctx.lineTo(cx, cy);
+                    }}
+                    ctx.strokeStyle = col;
+                    ctx.lineWidth = 2.2;
+                    ctx.stroke();
+
+                    ctx.lineTo(x0 + bw, y0 + bh - 1);
+                    ctx.lineTo(x0, y0 + bh - 1);
+                    ctx.closePath();
+                    ctx.fillStyle = fillRgba;
+                    ctx.fill();
+
+                    ctx.font = "10px sans-serif";
+                    if (isIso) {{
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Однородное распределение (ΔT = 0)", midX, y0 + 13);
+                    }} else {{
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
+                        ctx.fillText(leftWarm ? "ниже " + baseLbl : "чуть выше " + baseLbl, x0 + 6, y0 + 13);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
+                        ctx.fillText(leftWarm ? "чуть выше " + baseLbl : "ниже " + baseLbl, x0 + bw - 6, y0 + 13);
+                    }}
+                }}
+
+                let lastDiffTs = 0;
                 function drawDiff(ts) {{
-                    const dtSec = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
-                    lastTs = ts || 0;
+                    const dtSec = lastDiffTs ? Math.min(0.05, (ts - lastDiffTs) / 1000) : 0.016;
+                    lastDiffTs = ts || 0;
                     const stepScale = dtSec * 60;
 
                     const rect = cvDiff.getBoundingClientRect();
-                    const w = Math.max(280, rect.width || 700);
-                    const h = 312;
+                    const w = Math.max(300, rect.width || 700);
+                    const h = 392;
                     const dpr = window.devicePixelRatio || 1;
                     if (cvDiff.width !== Math.round(w * dpr) || cvDiff.height !== Math.round(h * dpr)) {{
                         cvDiff.width = Math.round(w * dpr);
@@ -3613,279 +4010,383 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     diffLbl.textContent = (dt > 0 ? "+" : "") + dt + " °C";
                     diffLbl.style.color = dt > 0 ? "{tk["hot"]}" : (dt < 0 ? "{tk["cold"]}" : "{tk["muted"]}");
 
-                    const padX = 26, boxY = 36, boxW = w - padX * 2, boxH = 114;
+                    const padX = 22;
+                    const boxW = w - padX * 2;
                     const midX = padX + boxW / 2;
 
-                    // Плавный пространственный градиент температуры вдоль однородного образца
-                    const str = Math.min(0.32, Math.abs(dt) / 950 + 0.08);
-                    const leftWarm = dt >= 0;
-                    const isIso = Math.abs(dt) < 15;
-                    const grad = ctx.createLinearGradient(padX, 0, padX + boxW, 0);
-                    if (isIso) {{
-                        grad.addColorStop(0, "rgba(148, 163, 184, 0.14)");
-                        grad.addColorStop(1, "rgba(148, 163, 184, 0.14)");
-                    }} else if (leftWarm) {{
-                        grad.addColorStop(0, `rgba(234, 88, 12, ${{str + 0.06}})`);
-                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.08)");
-                        grad.addColorStop(1, `rgba(2, 132, 199, ${{str + 0.06}})`);
-                    }} else {{
-                        grad.addColorStop(0, `rgba(2, 132, 199, ${{str + 0.06}})`);
-                        grad.addColorStop(0.5, "rgba(148, 163, 184, 0.08)");
-                        grad.addColorStop(1, `rgba(234, 88, 12, ${{str + 0.06}})`);
-                    }}
-                    ctx.fillStyle = grad;
-                    ctx.fillRect(padX, boxY, boxW, boxH);
+                    drawTempHeader(ctx, padX, boxW, dt);
 
-                    ctx.strokeStyle = "{tk["border"]}";
-                    ctx.lineWidth = 1.6;
-                    ctx.strokeRect(padX, boxY, boxW, boxH);
+                    if (carrierMode === "p" || carrierMode === "n") {{
+                        const type = carrierMode;
+                        const ph = computeCarrierPhysics(type, dt);
+                        const pool = (type === "p") ? poolP : poolN;
+                        const ampCurve = (type === "p") ? 0.24 : 0.28;
 
-                    // Лёгкая пунктирная линия — условная граница областей
-                    ctx.save();
-                    ctx.setLineDash([4, 5]);
-                    ctx.strokeStyle = "{tk["border"]}";
-                    ctx.lineWidth = 1.3;
-                    ctx.beginPath();
-                    ctx.moveTo(midX, boxY + 2);
-                    ctx.lineTo(midX, boxY + boxH - 2);
-                    ctx.stroke();
-                    ctx.restore();
+                        // 1. Образец полупроводника
+                        drawSampleStrip(ctx, padX, 36, boxW, 108, type, dt, pool, stepScale, 1.0);
 
-                    // Заголовки областей и условной границы
-                    ctx.font = "bold 11.5px sans-serif";
-                    if (isIso) {{
-                        ctx.textAlign = "left";
-                        ctx.fillStyle = "{tk["muted"]}";
-                        ctx.fillText("Левая область (T₁ ≈ T₂)", padX, 22);
-                        ctx.textAlign = "right";
-                        ctx.fillText("Правая область (T₂ ≈ T₁)", padX + boxW, 22);
-                    }} else {{
-                        ctx.textAlign = "left";
-                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
-                        ctx.fillText(leftWarm ? "Горячая область (T₁ > T₂)" : "Холодная область (T₁ < T₂)", padX, 22);
-                        ctx.textAlign = "right";
-                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
-                        ctx.fillText(leftWarm ? "Холодная область (T₂ < T₁)" : "Горячая область (T₂ > T₁)", padX + boxW, 22);
-                    }}
-                    ctx.textAlign = "center";
-                    ctx.fillStyle = "{tk["muted"]}";
-                    ctx.fillText("Условная граница областей", midX, 22);
+                        // 2. Панель трёх раздельных векторов (Частицы / Условный ток / Поле E_T)
+                        const vecY = 152, vecH = 114;
+                        ctx.fillStyle = "{tk["nested"]}";
+                        ctx.fillRect(padX, vecY, boxW, vecH);
+                        ctx.strokeStyle = "{tk["border_soft"]}";
+                        ctx.lineWidth = 1.1;
+                        ctx.strokeRect(padX, vecY, boxW, vecH);
 
-                    // Равновесный градиент концентрации в разомкнутой цепи (без «переноса» через границы)
-                    const beta = isIso ? 0 : (dt / 350) * (carrierMode === "pb" ? 1.15 : 2.8);
-                    const relaxRate = Math.min(1.0, 0.085 * stepScale);
+                        const drawVectorRow = (ry, label, dir, color, descRight, dashed) => {{
+                            ctx.font = "bold 11px sans-serif";
+                            ctx.textAlign = "left";
+                            ctx.fillStyle = "{tk["text"]}";
+                            ctx.fillText(label, padX + 10, ry + 4);
 
-                    pts.forEach(p => {{
-                        const isHole = (carrierMode === "h") || (carrierMode === "pb" && p.kind === "h");
-                        const uParam = (carrierMode === "pb") ? p.uKind : p.uAll;
-                        const xTarget = targetXForBeta(uParam, beta);
-                        p.xBase += (xTarget - p.xBase) * relaxRate;
+                            const axC = Math.max(padX + 195, midX - 18);
+                            if (dir === 0) {{
+                                ctx.font = "bold 11px sans-serif";
+                                ctx.textAlign = "center";
+                                ctx.fillStyle = "{tk["muted"]}";
+                                ctx.fillText("= 0", axC, ry + 4);
+                            }} else {{
+                                const xStart = dir > 0 ? axC - 34 : axC + 34;
+                                const xEnd = dir > 0 ? axC + 34 : axC - 34;
+                                drawArrow(ctx, xStart, ry, xEnd, ry, color, 2.5, dashed);
+                            }}
+                            ctx.font = "11px sans-serif";
+                            ctx.textAlign = "right";
+                            ctx.fillStyle = "{tk["muted"]}";
+                            ctx.fillText(descRight, padX + boxW - 10, ry + 4);
+                        }};
 
-                        const localWarm = isIso ? 0.5 : (leftWarm ? (1.0 - p.xBase) : p.xBase);
-                        const thermalBoost = 0.45 + localWarm * 1.25;
-                        if (isPlaying) {{
-                            p.ph += 0.055 * thermalBoost * stepScale;
-                            p.pyPh += 0.045 * thermalBoost * stepScale;
-                        }}
-                        const dxJitter = (Math.sin(p.ph) * 0.022 + Math.cos(p.ph * 0.63 + p.seed) * 0.012) * thermalBoost;
-                        const dyJitter = Math.cos(p.pyPh) * 0.052 * thermalBoost;
-                        p.x = Math.max(0.032, Math.min(0.968, p.xBase + dxJitter));
-                        p.y = Math.max(0.11, Math.min(0.89, p.yBase + dyJitter));
+                        const dirWord = (d) => d > 0 ? "вправо (T₁ → T₂)" : (d < 0 ? "влево (T₂ → T₁)" : "отсутствует");
+                        const partLbl = (type === "p") ? "1. Диффузия дырок (+):" : "1. Диффузия электронов (−):";
+                        const partDesc = ph.isIso ? "хаотичное тепловое движение" : ("от горячего к холодному: " + dirWord(ph.particleDir));
+                        const currDesc = ph.isIso
+                            ? "J_дифф = 0, J_дрейф = 0"
+                            : (type === "p"
+                                ? "совпадает с дырками (+); J = J_дифф + J_дрейф = 0"
+                                : "ПРОТИВОПОЛОЖЕН электронам (−); J = 0");
+                        const fieldDesc = ph.isIso
+                            ? "E_T = 0 (нет градиента ΔT)"
+                            : (type === "p"
+                                ? "от холодного (+δq) к горячему (−δq), α > 0"
+                                : "от горячего (+δq) к холодному (−δq), α < 0");
 
-                        const px = padX + 10 + p.x * (boxW - 20);
-                        const py = boxY + 11 + p.y * (boxH - 22);
-                        ctx.beginPath();
-                        ctx.arc(px, py, 6.0, 0, Math.PI * 2);
-                        ctx.fillStyle = isHole ? "#ea580c" : "#0284c7";
-                        ctx.fill();
-                        ctx.fillStyle = "#ffffff";
-                        ctx.font = "bold 9.8px sans-serif";
+                        drawVectorRow(vecY + 22, partLbl, ph.particleDir, "{col_part_vec}", partDesc, false);
+                        drawVectorRow(vecY + 52, "2. Условный ток J_дифф:", ph.jDiffDir, "{col_curr_vec}", currDesc, true);
+                        drawVectorRow(vecY + 82, "3. Внутреннее поле E_T:", ph.fieldDir, "{col_field_vec}", fieldDesc, false);
+
+                        // Строка полярности разомкнутой цепи
+                        ctx.font = "bold 11px sans-serif";
                         ctx.textAlign = "center";
-                        ctx.fillText(isHole ? "+" : "−", px, py + 3.4);
-                    }});
-
-                    // График пространственного профиля концентрации p(x) под образцом
-                    const profY = boxY + boxH + 22;
-                    const profH = 74;
-                    ctx.fillStyle = "rgba(148, 163, 184, 0.06)";
-                    ctx.fillRect(padX, profY, boxW, profH);
-                    ctx.strokeStyle = "{tk["border_soft"]}";
-                    ctx.lineWidth = 1.1;
-                    ctx.strokeRect(padX, profY, boxW, profH);
-
-                    // Заголовок мини-графика концентрации и доля носителей по областям
-                    ctx.font = "bold 11px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillStyle = "{tk["text"]}";
-                    ctx.fillText(
-                        carrierMode === "pb"
-                            ? "Профиль концентраций p(x) и n(x) вдоль образца:"
-                            : "Градиент концентрации дырок p(x) вдоль образца:",
-                        padX, profY - 6
-                    );
-
-                    const leftShare = Math.abs(beta) < 0.05
-                        ? 50
-                        : Math.round(((Math.exp(0.5 * beta) - 1) / (Math.exp(beta) - 1)) * 100);
-                    const rightShare = 100 - leftShare;
-                    ctx.textAlign = "right";
-                    ctx.fillStyle = "{tk["muted"]}";
-                    if (isIso) {{
-                        ctx.fillText("p(x) = p₀ = const (50% / 50%)", padX + boxW, profY - 6);
-                    }} else if (carrierMode === "pb") {{
-                        ctx.fillText("p(x) ≈ n(x): заряды взаимно скомпенсированы", padX + boxW, profY - 6);
-                    }} else {{
-                        ctx.fillText("Распределение дырок: слева " + leftShare + "% | справа " + rightShare + "%", padX + boxW, profY - 6);
-                    }}
-
-                    // Продолжение условной вертикальной границы на график концентрации
-                    ctx.save();
-                    ctx.setLineDash([3, 4]);
-                    ctx.strokeStyle = "{tk["border_soft"]}";
-                    ctx.lineWidth = 1.0;
-                    ctx.beginPath();
-                    ctx.moveTo(midX, profY + 2);
-                    ctx.lineTo(midX, profY + profH - 2);
-                    ctx.stroke();
-
-                    // Горизонтальная базовая линия равновесной концентрации p₀ (при ΔT = 0)
-                    const mapValToY = (val) => profY + profH - 6 - (val / 3.25) * (profH - 14);
-                    const yBaseLine = mapValToY(1.0);
-                    ctx.setLineDash([5, 4]);
-                    ctx.strokeStyle = "{tk["muted"]}";
-                    ctx.globalAlpha = 0.65;
-                    ctx.beginPath();
-                    ctx.moveTo(padX + 2, yBaseLine);
-                    ctx.lineTo(padX + boxW - 2, yBaseLine);
-                    ctx.stroke();
-                    ctx.restore();
-
-                    ctx.font = "bold 10px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillStyle = "{tk["muted"]}";
-                    ctx.fillText("p₀", padX + 5, yBaseLine - 4);
-
-                    // Построение кривой концентрации p(x) с заливкой
-                    const stepsN = 48;
-                    ctx.beginPath();
-                    for (let k = 0; k <= stepsN; k++) {{
-                        const s = k / stepsN;
-                        const cx = padX + s * boxW;
-                        const cy = mapValToY(densityNorm(s, beta));
-                        if (k === 0) ctx.moveTo(cx, cy);
-                        else ctx.lineTo(cx, cy);
-                    }}
-                    ctx.strokeStyle = "#ea580c";
-                    ctx.lineWidth = 2.4;
-                    ctx.stroke();
-
-                    ctx.lineTo(padX + boxW, profY + profH - 2);
-                    ctx.lineTo(padX, profY + profH - 2);
-                    ctx.closePath();
-                    ctx.fillStyle = "rgba(234, 88, 12, 0.14)";
-                    ctx.fill();
-
-                    // В режиме Pb накладываем совпадающую пунктирную кривую n(x) для электронов
-                    if (carrierMode === "pb") {{
-                        ctx.save();
-                        ctx.setLineDash([6, 4]);
-                        ctx.beginPath();
-                        for (let k = 0; k <= stepsN; k++) {{
-                            const s = k / stepsN;
-                            const cx = padX + s * boxW;
-                            const cy = mapValToY(densityNorm(s, beta));
-                            if (k === 0) ctx.moveTo(cx, cy);
-                            else ctx.lineTo(cx, cy);
-                        }}
-                        ctx.strokeStyle = "#0284c7";
-                        ctx.lineWidth = 2.2;
-                        ctx.stroke();
-                        ctx.restore();
-                    }}
-
-                    // Поясняющие подписи обеднения / накопления на графике концентрации
-                    if (!isIso && carrierMode === "h") {{
-                        ctx.font = "bold 10.5px sans-serif";
-                        ctx.textAlign = "left";
-                        ctx.fillStyle = leftWarm ? "{tk["hot"]}" : "{tk["cold"]}";
-                        ctx.fillText(leftWarm ? "p < p₀ (обеднение)" : "p > p₀ (накопление дырок)", padX + 8, profY + 15);
-                        ctx.textAlign = "right";
-                        ctx.fillStyle = leftWarm ? "{tk["cold"]}" : "{tk["hot"]}";
-                        ctx.fillText(leftWarm ? "p > p₀ (накопление дырок)" : "p < p₀ (обеднение)", padX + boxW - 8, profY + 15);
-                    }} else if (!isIso && carrierMode === "pb") {{
-                        ctx.font = "bold 10.5px sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillStyle = "{tk["ok"]}";
-                        ctx.fillText("Кривые p(x) и n(x) совпадают — суммарный объёмный заряд ≈ 0", midX, profY + 15);
-                    }}
-
-                    // Стрелка встречного поля E_T (без символов + и − на краях области)
-                    const fieldBaseY = profY + profH + 22;
-                    if (Math.abs(dt) >= 15 && carrierMode !== "pb") {{
-                        const fieldRight = (dt < 0);
-                        ctx.strokeStyle = "{tk["accent"]}";
-                        ctx.lineWidth = 2.2;
-                        ctx.beginPath();
-                        ctx.moveTo(w / 2 - 62, fieldBaseY);
-                        ctx.lineTo(w / 2 + 62, fieldBaseY);
-                        ctx.stroke();
-                        const tipX = fieldRight ? (w / 2 + 62) : (w / 2 - 62);
-                        const sgn = fieldRight ? -1 : 1;
-                        ctx.beginPath();
-                        ctx.moveTo(tipX, fieldBaseY);
-                        ctx.lineTo(tipX + sgn * 9, fieldBaseY - 5);
-                        ctx.lineTo(tipX + sgn * 9, fieldBaseY + 5);
-                        ctx.closePath();
                         ctx.fillStyle = "{tk["accent"]}";
-                        ctx.fill();
-                        ctx.font = "bold 11.5px sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillText("Встречное электрическое поле E_T (равновесие с диффузией)", w / 2, fieldBaseY + 18);
-                    }} else if (carrierMode === "pb") {{
-                        ctx.font = "bold 11.5px sans-serif";
-                        ctx.textAlign = "center";
-                        ctx.fillStyle = "{tk["ok"]}";
-                        ctx.fillText("Условная компенсация переноса электронов и дырок в модели (малый α)", w / 2, fieldBaseY + 12);
-                    }} else {{
-                        ctx.font = "bold 11.5px sans-serif";
+                        const uText = ph.isIso
+                            ? "Разомкнутая цепь (J = 0): U(T₂) − U(T₁) = 0 В"
+                            : (ph.uRightMinusLeftSign > 0
+                                ? "Разомкнутая цепь (J = 0): потенциал правого конца выше (φ(T₂) > φ(T₁), U = φ₂ − φ₁ > 0)"
+                                : "Разомкнутая цепь (J = 0): потенциал левого конца выше (φ(T₁) > φ(T₂), U = φ₂ − φ₁ < 0)");
+                        ctx.fillText(uText, midX, vecY + 106);
+
+                        // 3. Схематическое перераспределение носителей
+                        const curveTitle = (type === "p")
+                            ? "Схематическое перераспределение основных носителей p(x)/p₀ (усл. ед., масштаб иллюстративный):"
+                            : "Схематическое перераспределение основных носителей n(x)/n₀ (усл. ед., масштаб иллюстративный):";
+                        drawSchematicCurveBox(ctx, padX, 290, boxW, 82, type, dt, ampCurve, curveTitle);
+
+                        ctx.font = "10px sans-serif";
                         ctx.textAlign = "center";
                         ctx.fillStyle = "{tk["muted"]}";
-                        ctx.fillText("Тепловое равновесие (ΔT ≈ 0): градиент концентрации и поле E_T отсутствуют", w / 2, fieldBaseY + 12);
-                    }}
+                        ctx.fillText(
+                            "Примечание: в легированном полупроводнике из-за электронейтральности реальное изменение концентрации мало (|Δp| ≪ p₀, |Δn| ≪ n₀).",
+                            midX, 386
+                        );
 
-                    if (Math.abs(dt) < 15) {{
-                        diffNote.innerHTML = "<strong>При ΔT ≈ 0:</strong> температура вдоль образца практически однородна, концентрация носителей одинакова по всей длине (p(x) = p₀), направленная диффузия и термоэлектрическое напряжение отсутствуют.";
-                    }} else if (carrierMode === "h") {{
-                        diffNote.innerHTML = "<strong>Дырочная проводимость (p-полупроводник, α &gt; 0):</strong> под действием градиента температуры дырки диффундируют из более нагретой области в холодную, формируя пространственный градиент концентрации p(x) (обеднение на горячем конце и накопление на холодном). В результате перераспределения зарядов возникает внутреннее электрическое поле E_T, направленное против диффузионного переноса. В режиме разомкнутой цепи электрическое поле компенсирует диффузионный ток, формируя термоэлектрическое напряжение.";
+                        if (ph.isIso) {{
+                            diffNote.innerHTML =
+                                "<strong>Тепловое равновесие (ΔT = 0 °C):</strong> температура однородна вдоль всего образца. " +
+                                "Тепловое движение носителей хаотично и симметрично, направленная диффузия отсутствует, " +
+                                "внутреннее поле <strong>E_T = 0</strong> и термо-ЭДС равна нулю (<strong>J = 0</strong>).";
+                        }} else if (type === "p") {{
+                            diffNote.innerHTML =
+                                "<strong>p-полупроводник (дырочная проводимость, α &gt; 0):</strong> основные носители — положительные дырки (q = +e). " +
+                                "В упрощённой качественной схеме дырки диффундируют от горячего конца к холодному, условный диффузионный ток <strong>J_дифф</strong> " +
+                                "направлен туда же. На холодном конце возникает положительный зарядовый вклад (+δq), поэтому внутреннее поле <strong>E_T = α·∇T</strong> " +
+                                "направлено <strong>от холодного конца к горячему</strong> и в разомкнутой цепи (<strong>J = J_дифф + J_дрейф = 0</strong>) уравновешивает диффузию.<br>" +
+                                "<span class='sub-caption'>Для изотермического переноса: J_p = q·p·μ_p·E − q·D_p·(dp/dx); полноценная количественная термоэлектрическая модель требует учёта термоградиентного члена, легирования N_A и зависимостей μ_p(T), D_p(T).</span>";
+                        }} else {{
+                            diffNote.innerHTML =
+                                "<strong>n-полупроводник (электронная проводимость, α &lt; 0):</strong> основные носители — отрицательные электроны (q = −e). " +
+                                "Электроны диффундируют от горячего конца к холодному, но <strong>условный электрический ток J_дифф направлен противоположно движению электронов</strong>! " +
+                                "Холодный конец получает отрицательный зарядовый вклад (−δq), поэтому внутреннее поле <strong>E_T = α·∇T</strong> направлено " +
+                                "<strong>от горячего конца к холодному</strong> — противоположно p-типу при том же ΔT. В стационарной разомкнутой цепи <strong>J = 0</strong>.<br>" +
+                                "<span class='sub-caption'>Для изотермического переноса: J_n = q·n·μ_n·E + q·D_n·(dn/dx); полноценный количественный расчёт требует дополнительных температурных членов и параметров легирования N_D.</span>";
+                        }}
                     }} else {{
-                        diffNote.innerHTML = "<strong>Свинец Pb (условная компенсация, малый α в модели):</strong> в учебной модели распределения электронов n(x) и дырок p(x) условно совпадают и взаимно компенсируют друг друга по заряду. В реальности коэффициент Зеебека свинца не является универсально нулевым — он мал, но зависит от температуры и выбранного материала сравнения.";
+                        // РЕЖИМ 3: СРАВНЕНИЕ p- И n-ПРОВОДИМОСТИ
+                        const phP = computeCarrierPhysics("p", dt);
+                        const phN = computeCarrierPhysics("n", dt);
+                        const arrStr = (d) => d > 0 ? "→" : (d < 0 ? "←" : "0");
+
+                        // Верхний образец: p-тип
+                        ctx.font = "bold 11px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = "{col_hole}";
+                        ctx.fillText("Образец 1: p-полупроводник (дырки +, α > 0)", padX, 43);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = "{tk["text"]}";
+                        ctx.fillText(
+                            "Движ. частиц: " + arrStr(phP.particleDir) +
+                            "  |  Ток J_дифф: " + arrStr(phP.jDiffDir) +
+                            "  |  Поле E_T: " + arrStr(phP.fieldDir),
+                            padX + boxW, 43
+                        );
+                        drawSampleStrip(ctx, padX, 49, boxW, 74, "p", dt, poolP, stepScale, 0.9);
+                        if (!phP.isIso) {{
+                            const aY = 132;
+                            drawArrow(ctx, midX - 115 - 24 * phP.particleDir, aY, midX - 115 + 24 * phP.particleDir, aY, "{col_part_vec}", 2.2, false);
+                            drawArrow(ctx, midX - 24 * phP.jDiffDir, aY, midX + 24 * phP.jDiffDir, aY, "{col_curr_vec}", 2.2, true);
+                            drawArrow(ctx, midX + 115 - 24 * phP.fieldDir, aY, midX + 115 + 24 * phP.fieldDir, aY, "{col_field_vec}", 2.2, false);
+                        }}
+
+                        // Нижний образец: n-тип
+                        ctx.font = "bold 11px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = "{col_elec}";
+                        ctx.fillText("Образец 2: n-полупроводник (электроны −, α < 0)", padX, 155);
+                        ctx.textAlign = "right";
+                        ctx.fillStyle = "{tk["text"]}";
+                        ctx.fillText(
+                            "Движ. частиц: " + arrStr(phN.particleDir) +
+                            "  |  Ток J_дифф: " + arrStr(phN.jDiffDir) +
+                            "  |  Поле E_T: " + arrStr(phN.fieldDir),
+                            padX + boxW, 155
+                        );
+                        drawSampleStrip(ctx, padX, 161, boxW, 74, "n", dt, poolN, stepScale, 1.15);
+                        if (!phN.isIso) {{
+                            const aY2 = 244;
+                            drawArrow(ctx, midX - 115 - 24 * phN.particleDir, aY2, midX - 115 + 24 * phN.particleDir, aY2, "{col_part_vec}", 2.2, false);
+                            drawArrow(ctx, midX - 24 * phN.jDiffDir, aY2, midX + 24 * phN.jDiffDir, aY2, "{col_curr_vec}", 2.2, true);
+                            drawArrow(ctx, midX + 115 - 24 * phN.fieldDir, aY2, midX + 115 + 24 * phN.fieldDir, aY2, "{col_field_vec}", 2.2, false);
+                        }}
+
+                        // Два отдельных профиля концентрации рядом (не зеркальные и не равные!)
+                        const gap = 16;
+                        const subW = (boxW - gap) / 2;
+                        drawSchematicCurveBox(ctx, padX, 276, subW, 88, "p", dt, 0.22, "p-образец: схематич. p(x)/p₀ (усл. ед.)");
+                        drawSchematicCurveBox(ctx, padX + subW + gap, 276, subW, 88, "n", dt, 0.30, "n-образец: схематич. n(x)/n₀ (усл. ед.)");
+
+                        ctx.font = "10px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText(
+                            "Два независимых легированных образца (в общем случае p₀ ≠ n₀; иллюстративный масштаб, J = 0 в разомкнутой цепи).",
+                            midX, 382
+                        );
+
+                        if (phP.isIso) {{
+                            diffNote.innerHTML =
+                                "<strong>Сравнение p- и n-проводимости при ΔT = 0 °C:</strong> в обоих образцах отсутствует температурный градиент — " +
+                                "нет направленного переноса, токов и внутреннего поля (E_T = 0, J = 0).";
+                        }} else {{
+                            diffNote.innerHTML =
+                                "<strong>Сравнение p- и n-типа при ΔT = " + (dt > 0 ? "+" : "") + dt + " °C:</strong> в обоих образцах основные носители диффундируют " +
+                                "<strong>в одну сторону (от горячего конца к холодному)</strong>, но из-за противоположного знака заряда (+e и −e) " +
+                                "<strong>условный ток J_дифф</strong>, <strong>полярность холодного конца</strong> (+δq у p-типа, −δq у n-типа) и " +
+                                "<strong>направление внутреннего поля E_T</strong> оказываются <strong>противоположными</strong> (α_p &gt; 0, α_n &lt; 0). " +
+                                "Профили p(x)/p₀ и n(x)/n₀ относятся к разным образцам с независимым легированием (не утверждается p₀ = n₀).";
+                        }}
                     }}
 
                     requestAnimationFrame(drawDiff);
                 }}
 
+                // ==================== ВКЛАДКА 2: КОНТАКТ ДВУХ МЕТАЛЛОВ ====================
                 const a1Rng = document.getElementById("a1Rng");
                 const a2Rng = document.getElementById("a2Rng");
                 const a1Lbl = document.getElementById("a1Lbl");
                 const a2Lbl = document.getElementById("a2Lbl");
+                const a1Title = document.getElementById("a1Title");
+                const a2Title = document.getElementById("a2Title");
                 const fermiNote = document.getElementById("fermiNote");
                 const cvFermi = document.getElementById("cvFermi");
 
-                document.querySelectorAll("#panelFermi .chip").forEach(btn => {{
+                const thRng = document.getElementById("thRng");
+                const tcRng = document.getElementById("tcRng");
+                const thLbl = document.getElementById("thLbl");
+                const tcLbl = document.getElementById("tcLbl");
+                const krpSummaryCard = document.getElementById("krpSummaryCard");
+                const seebeckSummaryCard = document.getElementById("seebeckSummaryCard");
+
+                const stageBtns = [
+                    document.getElementById("stageBtn1"),
+                    document.getElementById("stageBtn2"),
+                    document.getElementById("stageBtn3")
+                ];
+                const btnPlayProcess = document.getElementById("btnPlayProcess");
+
+                let metalNameA = "Металл A";
+                let metalNameB = "Металл B";
+                let alphaA = 20.0;
+                let alphaB = -20.0;
+                let isApproxAlloy = false;
+
+                // stageProg: 0 = Стадия 1 (До контакта), 0.5 = Стадия 2 (Соприкосновение), 1.0 = Стадия 3 (Равновесие)
+                let stageMode = 3;
+                let stageProg = 1.0;
+                let processPlaying = false;
+                let processTime = 0.0;
+                let fermiAnimId = null;
+
+                function setStageActiveBtn(stNum) {{
+                    stageMode = stNum;
+                    stageBtns.forEach((b, idx) => {{
+                        if (idx + 1 === stNum) b.classList.add("active");
+                        else b.classList.remove("active");
+                    }});
+                }}
+
+                function stopProcessAnim() {{
+                    processPlaying = false;
+                    btnPlayProcess.textContent = "▶ Показать процесс (1 → 2 → 3)";
+                    if (fermiAnimId !== null) {{
+                        cancelAnimationFrame(fermiAnimId);
+                        fermiAnimId = null;
+                    }}
+                }}
+
+                stageBtns.forEach((btn, idx) => {{
                     btn.onclick = () => {{
-                        document.querySelectorAll("#panelFermi .chip").forEach(b => b.classList.remove("active"));
+                        stopProcessAnim();
+                        const stNum = idx + 1;
+                        setStageActiveBtn(stNum);
+                        stageProg = (stNum === 1) ? 0.0 : (stNum === 2 ? 0.5 : 1.0);
+                        drawFermi();
+                    }};
+                }});
+
+                let lastFermiTs = 0;
+                function stepProcessAnim(ts) {{
+                    if (!processPlaying) {{
+                        fermiAnimId = null;
+                        return;
+                    }}
+                    const dtSec = lastFermiTs ? Math.min(0.05, (ts - lastFermiTs) / 1000) : 0.016;
+                    lastFermiTs = ts || 0;
+                    processTime += dtSec;
+
+                    // 0.0..1.4s — Стадия 1; 1.4..4.4s — Стадия 2 (плавный переход); 4.4..6.2s — Стадия 3 (равновесие)
+                    if (processTime < 1.4) {{
+                        stageProg = 0.0;
+                        setStageActiveBtn(1);
+                    }} else if (processTime < 4.4) {{
+                        const tFrac = (processTime - 1.4) / 3.0;
+                        stageProg = Math.max(0.05, Math.min(0.95, tFrac));
+                        setStageActiveBtn(2);
+                    }} else if (processTime < 6.2) {{
+                        stageProg = 1.0;
+                        setStageActiveBtn(3);
+                    }} else {{
+                        stageProg = 1.0;
+                        setStageActiveBtn(3);
+                        stopProcessAnim();
+                        drawFermi();
+                        return;
+                    }}
+                    drawFermi();
+                    fermiAnimId = requestAnimationFrame(stepProcessAnim);
+                }}
+
+                btnPlayProcess.onclick = () => {{
+                    if (processPlaying) {{
+                        stopProcessAnim();
+                        drawFermi();
+                    }} else {{
+                        processPlaying = true;
+                        processTime = 0.0;
+                        lastFermiTs = 0;
+                        stageProg = 0.0;
+                        setStageActiveBtn(1);
+                        btnPlayProcess.textContent = "⏸ Остановить";
+                        fermiAnimId = requestAnimationFrame(stepProcessAnim);
+                    }}
+                }};
+
+                document.querySelectorAll("#panelFermi .chip[data-pair]").forEach(btn => {{
+                    btn.onclick = () => {{
+                        document.querySelectorAll("#panelFermi .chip[data-pair]").forEach(b => b.classList.remove("active"));
                         btn.classList.add("active");
                         const [v1, v2] = btn.dataset.pair.split(",");
+                        const [n1, n2] = btn.dataset.names.split(",");
+                        const [al1, al2] = btn.dataset.alpha.split(",");
+                        metalNameA = n1;
+                        metalNameB = n2;
+                        alphaA = Number(al1);
+                        alphaB = Number(al2);
+                        isApproxAlloy = (btn.dataset.approx === "1");
                         a1Rng.value = v1;
                         a2Rng.value = v2;
                         drawFermi();
                     }};
                 }});
 
+                function onManualPhiSlider() {{
+                    document.querySelectorAll("#panelFermi .chip[data-pair]").forEach(b => b.classList.remove("active"));
+                    metalNameA = "Металл A";
+                    metalNameB = "Металл B";
+                    isApproxAlloy = false;
+                    drawFermi();
+                }}
+                a1Rng.oninput = onManualPhiSlider;
+                a2Rng.oninput = onManualPhiSlider;
+
+                document.getElementById("btnTcEq").onclick = () => {{
+                    thRng.value = tcRng.value;
+                    updateThermocoupleCards();
+                }};
+                document.getElementById("btnTcSwap").onclick = () => {{
+                    const tmp = thRng.value;
+                    thRng.value = tcRng.value;
+                    tcRng.value = tmp;
+                    updateThermocoupleCards();
+                }};
+                thRng.oninput = updateThermocoupleCards;
+                tcRng.oninput = updateThermocoupleCards;
+
+                function updateThermocoupleCards() {{
+                    const phiA = Number(a1Rng.value);
+                    const phiB = Number(a2Rng.value);
+                    const uKrp = phiB - phiA; // В: U_КРП = φ_A − φ_B = (Φ_B − Φ_A) / e
+                    const th = Number(thRng.value);
+                    const tc = Number(tcRng.value);
+                    const dtPair = th - tc;
+                    const alphaAB = alphaA - alphaB; // мкВ/К
+                    const eAbMv = (alphaAB * dtPair) / 1000.0;
+
+                    thLbl.textContent = (th > 0 ? "+" : "") + th + " °C";
+                    tcLbl.textContent = (tc > 0 ? "+" : "") + tc + " °C";
+
+                    const krpSignStr = (Math.abs(uKrp) < 0.005) ? "0.00" : ((uKrp > 0 ? "+" : "") + uKrp.toFixed(2));
+                    krpSummaryCard.innerHTML =
+                        "<strong>1. Контактная разность потенциалов (КРП):</strong><br>" +
+                        "U_КРП = φ_A − φ_B = (Φ_B − Φ_A) / e = <span class='val-badge'>" + krpSignStr + " В</span><br>" +
+                        "• Возникает на одном контакте из-за разности работ выхода Φ_A и Φ_B.<br>" +
+                        "• В замкнутой равновесной цепи при T_h = T_c КРП двух спаев <strong>взаимно компенсируются</strong> (U_КРП − U_КРП = 0), поэтому сама по себе КРП <strong>не создаёт</strong> непрерывного тока.";
+
+                    const eSignStr = (Math.abs(eAbMv) < 1e-4) ? "0.00" : ((eAbMv > 0 ? "+" : "") + eAbMv.toFixed(2));
+                    const polText = Math.abs(dtPair) < 1
+                        ? "T_h = T_c → термо-ЭДС равна 0 (изотермический контур)."
+                        : (eAbMv >= 0
+                            ? "Полярность на холодных выводах: вывод «" + metalNameA + "» (+), вывод «" + metalNameB + "» (−)."
+                            : "Полярность на холодных выводах: вывод «" + metalNameA + "» (−), вывод «" + metalNameB + "» (+).");
+                    seebeckSummaryCard.innerHTML =
+                        "<strong>2. Термо-ЭДС термопары (эффект Зеебека):</strong><br>" +
+                        "E_AB = ∫[T_c→T_h] (α_A(T) − α_B(T)) dT ≈ <span class='val-badge'>" + eSignStr + " мВ</span><br>" +
+                        "• Оценка (прибл. α_A ≈ " + (alphaA >= 0 ? "+" : "") + alphaA.toFixed(1) + ", α_B ≈ " + (alphaB >= 0 ? "+" : "") + alphaB.toFixed(1) + " мкВ/К; ΔT = " + (dtPair > 0 ? "+" : "") + dtPair + " °C).<br>" +
+                        "• Определение знака: E_AB = φ_хол(" + metalNameA + ") − φ_хол(" + metalNameB + "). " + polText;
+                }}
+
                 function drawFermi() {{
                     const rect = cvFermi.getBoundingClientRect();
                     const w = Math.max(300, rect.width || 700);
-                    const h = 265;
+                    const h = 382;
                     const dpr = window.devicePixelRatio || 1;
                     cvFermi.width = Math.round(w * dpr);
                     cvFermi.height = Math.round(h * dpr);
@@ -3893,177 +4394,405 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
                     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
                     ctx.clearRect(0, 0, w, h);
 
-                    const a1 = Number(a1Rng.value);
-                    const a2 = Number(a2Rng.value);
-                    a1Lbl.textContent = a1.toFixed(2) + " эВ";
-                    a2Lbl.textContent = a2.toFixed(2) + " эВ";
-                    const krp = a2 - a1;
+                    const phiA = Number(a1Rng.value);
+                    const phiB = Number(a2Rng.value);
+                    a1Title.textContent = "Работа выхода Φ_A (" + metalNameA + "):";
+                    a2Title.textContent = "Работа выхода Φ_B (" + metalNameB + "):";
+                    a1Lbl.textContent = phiA.toFixed(2) + " эВ";
+                    a2Lbl.textContent = phiB.toFixed(2) + " эВ";
 
-                    // Координатная система с осями E (эВ) и x (граница контакта)
-                    const axisX = 68;
-                    const rightLim = w - 26;
-                    const axisTopY = 22;
-                    const axisBotY = 224;
-                    const fermiY = 176;
-                    const scaleEv = 22; // пикселей на 1 эВ
+                    const deltaPhi = phiB - phiA; // эВ
+                    const isEqualPhi = Math.abs(deltaPhi) < 0.005;
+                    const transferDir = isEqualPhi ? 0 : (deltaPhi > 0 ? 1 : -1); // +1: A -> B, -1: B -> A
+                    const p = stageProg; // 0: До контакта, (0..1): Соприкосновение, 1: Равновесие
+                    const isBefore = p <= 0.02;
+                    const isTransfer = p > 0.02 && p < 0.98;
+                    const isEq = p >= 0.98;
 
-                    const plotCenterX = axisX + (rightLim - axisX) * 0.50;
-                    const wellW = Math.min(185, (rightLim - axisX) * 0.38);
-                    const xL = plotCenterX - wellW;
-                    const xM = plotCenterX;
-                    const xR = plotCenterX + wellW;
-                    const top1Y = fermiY - a1 * scaleEv;
-                    const top2Y = fermiY - a2 * scaleEv;
+                    // Координатная геометрия (общая ось x для верхней физической схемы и нижней энергетической диаграммы)
+                    const axisX = 64;
+                    const rightLim = w - 22;
+                    const plotW = rightLim - axisX;
+                    const xM = axisX + plotW * 0.50;
+                    const halfSpan = Math.min(220, plotW * 0.43);
+                    const gapHalf = isBefore ? 20 : 0;
+                    const xL = xM - halfSpan;
+                    const xR = xM + halfSpan;
+                    const xAEnd = xM - gapHalf;
+                    const xBStart = xM + gapHalf;
 
-                    // Горизонтальная сетка по оси энергии E (эВ)
-                    ctx.font = "11px sans-serif";
-                    for (let ev = -2; ev <= 6; ev += 1) {{
-                        const gy = fermiY - ev * scaleEv;
-                        if (gy < axisTopY + 8 || gy > axisBotY - 2) continue;
-                        ctx.strokeStyle = "{tk["border_soft"]}";
-                        ctx.lineWidth = 0.8;
-                        ctx.beginPath();
-                        ctx.moveTo(axisX, gy);
-                        ctx.lineTo(rightLim - 8, gy);
-                        ctx.stroke();
+                    // ==================== ЗОНА А (ВЕРХ): ФИЗИЧЕСКАЯ СХЕМА КОНТАКТА ====================
+                    ctx.font = "bold 11.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["text"]}";
+                    const stTitle = isBefore
+                        ? "Физическая схема — Стадия 1: металлы разделены (до контакта)"
+                        : (isTransfer
+                            ? "Физическая схема — Стадия 2: соприкосновение и начальный перенос электронов"
+                            : "Физическая схема — Стадия 3: термодинамическое равновесие после контакта");
+                    ctx.fillText(stTitle, 14, 17);
 
-                        ctx.strokeStyle = "{tk["text"]}";
-                        ctx.lineWidth = 1.2;
-                        ctx.beginPath();
-                        ctx.moveTo(axisX - 5, gy);
-                        ctx.lineTo(axisX, gy);
-                        ctx.stroke();
-
-                        ctx.fillStyle = "{tk["muted"]}";
-                        ctx.textAlign = "right";
-                        ctx.fillText((ev > 0 ? "+" : "") + ev, axisX - 8, gy + 3.5);
-                    }}
-
-                    // Потенциальная яма Металла А
+                    const mY = 34, mH = 74;
+                    // Металл A
                     ctx.fillStyle = "rgba(3, 105, 161, 0.14)";
                     ctx.strokeStyle = "{tk["accent"]}";
                     ctx.lineWidth = 2;
-                    ctx.fillRect(xL, top1Y, wellW, axisBotY - top1Y);
-                    ctx.strokeRect(xL, top1Y, wellW, axisBotY - top1Y);
-                    ctx.fillStyle = "rgba(3, 105, 161, 0.28)";
-                    ctx.fillRect(xL, fermiY, wellW, axisBotY - fermiY);
+                    ctx.fillRect(xL, mY, xAEnd - xL, mH);
+                    ctx.strokeRect(xL, mY, xAEnd - xL, mH);
 
-                    // Потенциальная яма Металла В
+                    // Металл B
                     ctx.fillStyle = "rgba(234, 88, 12, 0.14)";
                     ctx.strokeStyle = "{tk["hot"]}";
-                    ctx.fillRect(xM, top2Y, wellW, axisBotY - top2Y);
-                    ctx.strokeRect(xM, top2Y, wellW, axisBotY - top2Y);
-                    ctx.fillStyle = "rgba(234, 88, 12, 0.28)";
-                    ctx.fillRect(xM, fermiY, wellW, axisBotY - fermiY);
+                    ctx.fillRect(xBStart, mY, xR - xBStart, mH);
+                    ctx.strokeRect(xBStart, mY, xR - xBStart, mH);
 
-                    // Ось Y (Энергия E, эВ)
-                    ctx.strokeStyle = "{tk["text"]}";
-                    ctx.lineWidth = 1.8;
-                    ctx.beginPath();
-                    ctx.moveTo(axisX, axisBotY);
-                    ctx.lineTo(axisX, axisTopY);
-                    ctx.stroke();
-                    ctx.fillStyle = "{tk["text"]}";
-                    ctx.beginPath();
-                    ctx.moveTo(axisX, axisTopY - 4);
-                    ctx.lineTo(axisX - 4.5, axisTopY + 6);
-                    ctx.lineTo(axisX + 4.5, axisTopY + 6);
-                    ctx.closePath();
-                    ctx.fill();
-                    ctx.font = "bold 11.5px sans-serif";
-                    ctx.textAlign = "left";
-                    ctx.fillText("E − E_F, эВ", 8, axisTopY + 6);
-
-                    // Ось X (Координата x, граница контакта)
-                    ctx.strokeStyle = "{tk["text"]}";
-                    ctx.lineWidth = 1.8;
-                    ctx.beginPath();
-                    ctx.moveTo(axisX, axisBotY);
-                    ctx.lineTo(rightLim, axisBotY);
-                    ctx.stroke();
-                    ctx.fillStyle = "{tk["text"]}";
-                    ctx.beginPath();
-                    ctx.moveTo(rightLim + 4, axisBotY);
-                    ctx.lineTo(rightLim - 6, axisBotY - 4.5);
-                    ctx.lineTo(rightLim - 6, axisBotY + 4.5);
-                    ctx.closePath();
-                    ctx.fill();
-
-                    // Деления на оси X
-                    const xTicks = [
-                        {{ x: xL, lbl: "−L" }},
-                        {{ x: xM, lbl: "0 (контакт)" }},
-                        {{ x: xR, lbl: "+L" }}
-                    ];
-                    ctx.font = "bold 11px sans-serif";
+                    // Подписи металлов и работ выхода на физической схеме
+                    ctx.font = "bold 12px sans-serif";
                     ctx.textAlign = "center";
-                    xTicks.forEach(tkItem => {{
+                    ctx.fillStyle = "{tk["accent"]}";
+                    ctx.fillText("МЕТАЛЛ A (" + metalNameA + ")", (xL + xAEnd) / 2, mY + 26);
+                    ctx.font = "bold 11px sans-serif";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText("Φ_A = " + phiA.toFixed(2) + " эВ", (xL + xAEnd) / 2, mY + 45);
+
+                    ctx.font = "bold 12px sans-serif";
+                    ctx.fillStyle = "{tk["hot"]}";
+                    ctx.fillText("МЕТАЛЛ B (" + metalNameB + ")", (xBStart + xR) / 2, mY + 26);
+                    ctx.font = "bold 11px sans-serif";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText("Φ_B = " + phiB.toFixed(2) + " эВ", (xBStart + xR) / 2, mY + 45);
+
+                    if (isBefore) {{
+                        ctx.font = "10.5px sans-serif";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Зазор", xM, mY + 38);
+                        ctx.fillText("(нет контакта)", xM, mY + 52);
+                    }} else {{
+                        // Узкий приповерхностный слой экранирования у границы x = 0
+                        const screenW = 18;
+                        if (!isEqualPhi) {{
+                            const aPos = transferDir > 0;
+                            ctx.fillStyle = aPos ? "rgba(234, 88, 12, 0.24)" : "rgba(2, 132, 199, 0.24)";
+                            ctx.fillRect(xM - screenW, mY + 1, screenW, mH - 2);
+                            ctx.fillStyle = aPos ? "rgba(2, 132, 199, 0.24)" : "rgba(234, 88, 12, 0.24)";
+                            ctx.fillRect(xM, mY + 1, screenW, mH - 2);
+
+                            // Знаки приповерхностного заряда (+ / −) в тонком слое экранирования
+                            ctx.font = "bold 12px sans-serif";
+                            ctx.textAlign = "center";
+                            for (let k = 0; k < 3; k++) {{
+                                const cy = mY + 18 + k * 21;
+                                ctx.fillStyle = aPos ? "{col_hole}" : "{col_elec}";
+                                ctx.fillText(aPos ? "+" : "−", xM - screenW / 2, cy);
+                                ctx.fillStyle = aPos ? "{col_elec}" : "{col_hole}";
+                                ctx.fillText(aPos ? "−" : "+", xM + screenW / 2, cy);
+                            }}
+                        }}
+
+                        // Отчётливая вертикальная пунктирная линия границы контакта A–B (x = 0)
+                        ctx.save();
+                        ctx.setLineDash([5, 3]);
                         ctx.strokeStyle = "{tk["text"]}";
-                        ctx.lineWidth = 1.3;
+                        ctx.lineWidth = 2.0;
                         ctx.beginPath();
-                        ctx.moveTo(tkItem.x, axisBotY);
-                        ctx.lineTo(tkItem.x, axisBotY + 5);
+                        ctx.moveTo(xM, mY - 8);
+                        ctx.lineTo(xM, mY + mH + 8);
+                        ctx.stroke();
+                        ctx.restore();
+
+                        // Контрастная подпись границы контакта A–B и отметка x = 0
+                        ctx.fillStyle = "{tk["text"]}";
+                        ctx.font = "bold 10.5px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillText("Граница контакта A–B (x = 0)", xM, mY - 10);
+
+                        // Стрелка первоначального переноса электронов (ТОЛЬКО на Стадии 2!)
+                        if (isTransfer && !isEqualPhi) {{
+                            const ax1 = transferDir > 0 ? xM - 44 : xM + 44;
+                            const ax2 = transferDir > 0 ? xM + 44 : xM - 44;
+                            drawArrow(ctx, ax1, mY + 61, ax2, mY + 61, "{col_elec}", 2.6, false);
+                            ctx.font = "bold 10.5px sans-serif";
+                            ctx.fillStyle = "{col_elec}";
+                            ctx.fillText(
+                                transferDir > 0 ? "Начальный перенос e⁻ (A → B)" : "Начальный перенос e⁻ (B → A)",
+                                xM, mY + mH + 17
+                            );
+                        }} else if (isEq && !isEqualPhi) {{
+                            // В равновесии направленного переноса нет — остаётся контактное поле E_к
+                            const ex1 = transferDir > 0 ? xM - 28 : xM + 28;
+                            const ex2 = transferDir > 0 ? xM + 28 : xM - 28;
+                            drawArrow(ctx, ex1, mY + 61, ex2, mY + 61, "{col_field_vec}", 2.2, false);
+                            ctx.font = "bold 10.5px sans-serif";
+                            ctx.fillStyle = "{col_field_vec}";
+                            ctx.fillText("Контактное поле E_к (равновесие: направленный перенос e⁻ прекращён, J = 0)", xM, mY + mH + 17);
+                        }} else {{
+                            ctx.font = "bold 10.5px sans-serif";
+                            ctx.fillStyle = "{tk["ok"]}";
+                            ctx.fillText("Φ_A = Φ_B: переноса e⁻ и контактного поля нет (U_КРП = 0 В)", xM, mY + mH + 17);
+                        }}
+
+                        // Пояснение электростатического потенциала φ_A, φ_B
+                        if (!isEqualPhi) {{
+                            ctx.font = "bold 10.5px sans-serif";
+                            ctx.fillStyle = "{tk["muted"]}";
+                            ctx.fillText(transferDir > 0 ? "Потенциал φ_A выше (+)" : "Потенциал φ_A ниже (−)", (xL + xM - screenW) / 2, mY + 64);
+                            ctx.fillText(transferDir > 0 ? "Потенциал φ_B ниже (−)" : "Потенциал φ_B выше (+)", (xM + screenW + xR) / 2, mY + 64);
+                        }}
+                    }}
+
+                    // Подпись о приповерхностном экранировании
+                    if (!isBefore && !isEqualPhi) {{
+                        ctx.font = "10px sans-serif";
+                        ctx.textAlign = "center";
+                        ctx.fillStyle = "{tk["muted"]}";
+                        ctx.fillText("Тонкий приповерхностный слой перераспределения зарядов у x = 0 (экранирование в металлах)", xM, mY + mH + 30);
+                    }}
+
+                    // ==================== ЗОНА B (НИЗ): ЭНЕРГЕТИЧЕСКАЯ ДИАГРАММА ====================
+                    const axisTopY = 166;
+                    const axisBotY = 342;
+                    const scaleEv = 19.5; // px на 1 эВ
+                    // Опорная точка E = 0 (уровень вакуума до контакта)
+                    const yVac0 = 194;
+
+                    // Энергии уровней с точным сохранением Φ_A и Φ_B на всех стадиях p ∈ [0, 1]
+                    const eVacA = -p * (deltaPhi / 2.0);
+                    const eVacB = +p * (deltaPhi / 2.0);
+                    const eFA = eVacA - phiA;
+                    const eFB = eVacB - phiB;
+
+                    const toY = (evVal) => yVac0 - evVal * scaleEv;
+                    const yVacA = toY(eVacA);
+                    const yVacB = toY(eVacB);
+                    const yFA = toY(eFA);
+                    const yFB = toY(eFB);
+
+                    // Горизонтальная сетка энергий
+                    ctx.font = "10px sans-serif";
+                    for (let ev = -7; ev <= 1; ev += 2) {{
+                        const gy = toY(ev);
+                        if (gy < axisTopY + 4 || gy > axisBotY - 4) continue;
+                        ctx.strokeStyle = "{tk["border_soft"]}";
+                        ctx.lineWidth = 0.7;
+                        ctx.beginPath();
+                        ctx.moveTo(axisX, gy);
+                        ctx.lineTo(rightLim - 4, gy);
                         ctx.stroke();
                         ctx.fillStyle = "{tk["muted"]}";
-                        ctx.fillText(tkItem.lbl, tkItem.x, axisBotY + 17);
-                    }});
-                    ctx.textAlign = "right";
-                    ctx.fillStyle = "{tk["text"]}";
-                    ctx.fillText("Координата x →", rightLim, axisBotY + 32);
+                        ctx.textAlign = "right";
+                        ctx.fillText(ev + " эВ", axisX - 6, gy + 3);
+                    }}
 
-                    // Линия общего уровня Ферми E_F
+                    // Заполненные электронные состояния ниже E_F (мягкий градиент вниз без фиктивного дна «ямы»)
+                    const fillStates = (sx, sw, yF, rgbaTop, rgbaBot) => {{
+                        const gF = ctx.createLinearGradient(0, yF, 0, axisBotY);
+                        gF.addColorStop(0, rgbaTop);
+                        gF.addColorStop(1, rgbaBot);
+                        ctx.fillStyle = gF;
+                        ctx.fillRect(sx, yF, sw, Math.max(0, axisBotY - yF));
+                    }};
+                    fillStates(xL, xAEnd - xL, yFA, "rgba(3, 105, 161, 0.28)", "rgba(3, 105, 161, 0.05)");
+                    fillStates(xBStart, xR - xBStart, yFB, "rgba(234, 88, 12, 0.28)", "rgba(234, 88, 12, 0.05)");
+
+                    // Вертикальная пунктирная линия контакта x = 0 на диаграмме
+                    if (!isBefore) {{
+                        ctx.save();
+                        ctx.setLineDash([4, 4]);
+                        ctx.strokeStyle = "{tk["border"]}";
+                        ctx.lineWidth = 1.4;
+                        ctx.beginPath();
+                        ctx.moveTo(xM, axisTopY);
+                        ctx.lineTo(xM, axisBotY);
+                        ctx.stroke();
+                        ctx.restore();
+                    }}
+
+                    // Профиль уровня вакуума E_vac(x) с плавным переходом в приконтактной области
+                    ctx.save();
+                    ctx.strokeStyle = "{tk["text"]}";
+                    ctx.lineWidth = 2.2;
+                    if (isBefore) {{
+                        ctx.beginPath();
+                        ctx.moveTo(xL, yVacA); ctx.lineTo(xAEnd, yVacA);
+                        ctx.moveTo(xBStart, yVacB); ctx.lineTo(xR, yVacB);
+                        ctx.stroke();
+                    }} else {{
+                        const transHalf = 20;
+                        ctx.beginPath();
+                        ctx.moveTo(xL, yVacA);
+                        ctx.lineTo(xM - transHalf, yVacA);
+                        ctx.bezierCurveTo(xM - 4, yVacA, xM + 4, yVacB, xM + transHalf, yVacB);
+                        ctx.lineTo(xR, yVacB);
+                        ctx.stroke();
+                    }}
+                    ctx.restore();
+
+                    ctx.font = "bold 10.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.fillText("E_vac(A)", xL + 4, yVacA - 5);
+                    ctx.textAlign = "right";
+                    ctx.fillText("E_vac(B)", xR - 4, yVacB - 5);
+
+                    // Уровни Ферми E_F
                     ctx.save();
                     ctx.setLineDash([6, 4]);
                     ctx.strokeStyle = "{tk["ok"]}";
-                    ctx.lineWidth = 2.2;
-                    ctx.beginPath();
-                    ctx.moveTo(axisX + 4, fermiY);
-                    ctx.lineTo(xR + 16, fermiY);
-                    ctx.stroke();
+                    ctx.lineWidth = 2.4;
+                    if (isEq) {{
+                        ctx.beginPath();
+                        ctx.moveTo(xL, yFA);
+                        ctx.lineTo(xR, yFA);
+                        ctx.stroke();
+                    }} else {{
+                        ctx.beginPath();
+                        ctx.moveTo(xL, yFA); ctx.lineTo(xAEnd, yFA);
+                        ctx.moveTo(xBStart, yFB); ctx.lineTo(xR, yFB);
+                        ctx.stroke();
+                    }}
                     ctx.restore();
 
-                    // Вертикальные стрелки работ выхода A_в1 и A_в2
-                    const drawWorkArrow = (ax, yTop, col, label) => {{
+                    ctx.font = "bold 10.5px sans-serif";
+                    ctx.fillStyle = "{tk["ok"]}";
+                    if (isEq) {{
+                        ctx.textAlign = "center";
+                        ctx.fillText("Общий выровненный уровень Ферми E_F", xM, yFA + 14);
+                    }} else {{
+                        ctx.textAlign = "left";
+                        ctx.fillText("E_F(A)", xL + 4, yFA + 13);
+                        ctx.textAlign = "right";
+                        ctx.fillText("E_F(B)", xR - 4, yFB + 13);
+                    }}
+
+                    // Стрелки работ выхода Φ_A и Φ_B (неизменны на всех стадиях!)
+                    const drawPhiBracket = (bx, yTop, yBot, col, lbl) => {{
+                        drawArrow(ctx, bx, yBot - 2, bx, yTop + 2, col, 1.7, false);
                         ctx.strokeStyle = col;
-                        ctx.fillStyle = col;
-                        ctx.lineWidth = 1.5;
+                        ctx.lineWidth = 1.2;
                         ctx.beginPath();
-                        ctx.moveTo(ax, fermiY - 2);
-                        ctx.lineTo(ax, yTop + 2);
+                        ctx.moveTo(bx - 4, yBot); ctx.lineTo(bx + 4, yBot);
                         ctx.stroke();
-                        ctx.beginPath();
-                        ctx.moveTo(ax, yTop + 1);
-                        ctx.lineTo(ax - 3.5, yTop + 7);
-                        ctx.lineTo(ax + 3.5, yTop + 7);
-                        ctx.closePath();
-                        ctx.fill();
                         ctx.font = "bold 10.5px sans-serif";
                         ctx.textAlign = "left";
-                        ctx.fillText(label, ax + 5, (fermiY + yTop) / 2 + 4);
+                        ctx.fillStyle = col;
+                        ctx.fillText(lbl, bx + 6, (yTop + yBot) / 2 + 4);
                     }};
-                    drawWorkArrow(xL + 16, top1Y, "{tk["accent"]}", "A_в1");
-                    drawWorkArrow(xR - 42, top2Y, "{tk["hot"]}", "A_в2");
+                    drawPhiBracket(xL + 22, yVacA, yFA, "{tk["accent"]}", "Φ_A = " + phiA.toFixed(2) + " эВ");
+                    drawPhiBracket(xR - 92, yVacB, yFB, "{tk["hot"]}", "Φ_B = " + phiB.toFixed(2) + " эВ");
 
-                    ctx.font = "bold 11.5px sans-serif";
-                    ctx.textAlign = "center";
-                    ctx.fillStyle = "{tk["accent"]}";
-                    ctx.fillText("Металл А (" + a1.toFixed(2) + " эВ)", xL + wellW / 2, Math.max(16, top1Y - 7));
-                    ctx.fillStyle = "{tk["hot"]}";
-                    ctx.fillText("Металл B (" + a2.toFixed(2) + " эВ)", xM + wellW / 2, Math.max(16, top2Y - 7));
-                    ctx.fillStyle = "{tk["ok"]}";
-                    ctx.fillText("Общий уровень Ферми E_F (0 эВ)", xM, fermiY + 24);
-
-                    if (Math.abs(krp) < 0.01) {{
-                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = 0.00 В:</strong> работы выхода равны, перераспределения электронов на контакте нет.";
-                    }} else if (krp > 0) {{
-                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = +" + krp.toFixed(2) + " В:</strong> так как A_в1 &lt; A_в2, электроны переходят из <strong>Металла А в Металл B</strong>. При разных температурах двух спаев зависимость E_F(T) создаёт контактный вклад в термо-ЭДС.";
-                    }} else {{
-                        fermiNote.innerHTML = "<strong>Внешняя КРП Δφ′₁₂ = " + krp.toFixed(2) + " В:</strong> так как A_в1 &gt; A_в2, электроны переходят из <strong>Металла B в Металл А</strong>.";
+                    // На Стадии 2: стрелка переноса e⁻ на диаграмме от более высокого E_F к более низкому
+                    if (isTransfer && !isEqualPhi) {{
+                        const ym = (yFA + yFB) / 2;
+                        const fx1 = transferDir > 0 ? xM - 30 : xM + 30;
+                        const fx2 = transferDir > 0 ? xM + 30 : xM - 30;
+                        drawArrow(ctx, fx1, ym, fx2, ym, "{col_elec}", 2.3, false);
                     }}
+
+                    // На Стадии 3 (и Стадии 2): ступенька уровня вакуума ΔE_vac = e·U_КРП
+                    if (!isBefore && !isEqualPhi && Math.abs(yVacB - yVacA) > 7) {{
+                        const bx = xM + 36;
+                        ctx.save();
+                        ctx.setLineDash([2, 3]);
+                        ctx.strokeStyle = "{col_field_vec}";
+                        ctx.lineWidth = 1.1;
+                        ctx.beginPath();
+                        ctx.moveTo(xM, yVacA); ctx.lineTo(bx + 6, yVacA);
+                        ctx.moveTo(xM + 20, yVacB); ctx.lineTo(bx + 6, yVacB);
+                        ctx.stroke();
+                        ctx.setLineDash([]);
+                        ctx.lineWidth = 1.8;
+                        ctx.beginPath();
+                        ctx.moveTo(bx, yVacA); ctx.lineTo(bx, yVacB);
+                        ctx.stroke();
+                        ctx.font = "bold 10px sans-serif";
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = "{col_field_vec}";
+                        const curStepEv = Math.abs(eVacB - eVacA);
+                        ctx.fillText(
+                            isEq ? ("e·|U_КРП| = " + curStepEv.toFixed(2) + " эВ") : ("ΔE_vac = " + curStepEv.toFixed(2) + " эВ"),
+                            bx + 6, (yVacA + yVacB) / 2 + 3
+                        );
+                        ctx.restore();
+                    }}
+
+                    // Оси энергетической диаграммы
+                    ctx.strokeStyle = "{tk["text"]}";
+                    ctx.lineWidth = 1.6;
+                    ctx.beginPath();
+                    ctx.moveTo(axisX, axisBotY); ctx.lineTo(axisX, axisTopY);
+                    ctx.moveTo(axisX, axisBotY); ctx.lineTo(rightLim, axisBotY);
+                    ctx.stroke();
+                    // Стрелки осей
+                    ctx.fillStyle = "{tk["text"]}";
+                    ctx.beginPath();
+                    ctx.moveTo(axisX, axisTopY - 4); ctx.lineTo(axisX - 4, axisTopY + 5); ctx.lineTo(axisX + 4, axisTopY + 5); ctx.closePath(); ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(rightLim + 4, axisBotY); ctx.lineTo(rightLim - 5, axisBotY - 4); ctx.lineTo(rightLim - 5, axisBotY + 4); ctx.closePath(); ctx.fill();
+
+                    ctx.font = "bold 10.5px sans-serif";
+                    ctx.textAlign = "left";
+                    ctx.fillText("E, эВ", 12, axisTopY + 5);
+
+                    const xTicks = [
+                        {{ x: xL, lbl: "−L (Металл A)" }},
+                        {{ x: xM, lbl: "x = 0 (контакт)" }},
+                        {{ x: xR, lbl: "+L (Металл B)" }}
+                    ];
+                    ctx.textAlign = "center";
+                    xTicks.forEach(item => {{
+                        ctx.strokeStyle = "{tk["text"]}";
+                        ctx.lineWidth = 1.2;
+                        ctx.beginPath();
+                        ctx.moveTo(item.x, axisBotY); ctx.lineTo(item.x, axisBotY + 4);
+                        ctx.stroke();
+                        ctx.fillStyle = item.x === xM ? "{tk["text"]}" : "{tk["muted"]}";
+                        ctx.fillText(item.lbl, item.x, axisBotY + 15);
+                    }});
+
+                    ctx.font = "10px sans-serif";
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = "{tk["muted"]}";
+                    ctx.fillText(
+                        "Различайте: Φ = E_vac − E_F (свойство материала) | E_F (уровень Ферми) | E_vac(x) отражает −e·φ(x) | U_КРП = (Φ_B − Φ_A)/e",
+                        (axisX + rightLim) / 2, 374
+                    );
+
+                    // Динамическое научное пояснение под диаграммой
+                    const approxTag = isApproxAlloy ? " (приближённые учебные значения для сплавов)" : "";
+                    if (isEqualPhi) {{
+                        fermiNote.innerHTML =
+                            "<strong>Φ_A = Φ_B = " + phiA.toFixed(2) + " эВ" + approxTag + ":</strong> " +
+                            "в идеализированной модели при равных работах выхода уровни Ферми совпадают уже до соприкосновения, " +
+                            "начального переноса электронов через границу x = 0 и контактной разности потенциалов (обусловленной ΔΦ) нет (<strong>U_КРП = 0.00 В</strong>).";
+                    }} else if (isBefore) {{
+                        const highFermi = transferDir > 0 ? metalNameA : metalNameB;
+                        const lowFermi = transferDir > 0 ? metalNameB : metalNameA;
+                        fermiNote.innerHTML =
+                            "<strong>Стадия 1 (До контакта)" + approxTag + ":</strong> металлы разделены и имеют общий уровень вакуума E_vac. " +
+                            "Поскольку работа выхода у «" + highFermi + "» меньше, его уровень Ферми E_F расположен <strong>выше</strong>, чем у «" + lowFermi + "» " +
+                            "(ΔE_F = |Φ_B − Φ_A| = " + Math.abs(deltaPhi).toFixed(2) + " эВ). Нажмите «Стадия 2» или «▶ Показать процесс».";
+                    }} else if (isTransfer) {{
+                        const srcM = transferDir > 0 ? metalNameA : metalNameB;
+                        const dstM = transferDir > 0 ? metalNameB : metalNameA;
+                        fermiNote.innerHTML =
+                            "<strong>Стадия 2 (Соприкосновение, x = 0)" + approxTag + ":</strong> электроны первоначально переходят из «<strong>" + srcM + "</strong>» " +
+                            "(меньшая работа выхода) в «<strong>" + dstM + "</strong>» (большая работа выхода). В тонких приповерхностных слоях у x = 0 " +
+                            "формируются заряды противоположных знаков (+ у «" + srcM + "», − у «" + dstM + "») и контактное электрическое поле E_к, тормозящее дальнейший переход.";
+                    }} else {{
+                        const posM = transferDir > 0 ? metalNameA : metalNameB;
+                        const negM = transferDir > 0 ? metalNameB : metalNameA;
+                        const uKrpStr = (deltaPhi > 0 ? "+" : "") + deltaPhi.toFixed(2);
+                        fermiNote.innerHTML =
+                            "<strong>Стадия 3 (Равновесие)" + approxTag + ":</strong> уровни Ферми выровнялись в единый <strong>E_F</strong>, " +
+                            "направленный результирующий перенос электронов через границу x = 0 прекратился (<strong>J = 0</strong>). " +
+                            "Работы выхода Φ_A = " + phiA.toFixed(2) + " эВ и Φ_B = " + phiB.toFixed(2) + " эВ <strong>остались различными</strong>; " +
+                            "изменение электростатического потенциала (φ выше у «" + posM + "», ниже у «" + negM + "») смещает E_vac(x) на величину e·|U_КРП|, " +
+                            "где <strong>U_КРП = φ_A − φ_B = (Φ_B − Φ_A)/e = " + uKrpStr + " В</strong>.";
+                    }}
+
+                    updateThermocoupleCards();
                 }}
 
-                a1Rng.oninput = drawFermi;
-                a2Rng.oninput = drawFermi;
                 requestAnimationFrame(drawDiff);
                 drawFermi();
             }})();
@@ -4071,7 +4800,6 @@ def build_carrier_diffusion_lab_html(theme_mode: str = "Светлая (днев
     </body>
     </html>
     """
-
 
 def build_single_3d_showcase_canvas_html(
     model_kind: str,
@@ -7049,11 +7777,16 @@ def render_stage_2() -> None:
         "- $T_1$ и $T_2$ — температуры спаев;\n"
         "- $\\alpha$ — коэффициент термо-ЭДС (коэффициент Зеебека) данной пары проводников.\n\n"
         "Коэффициент Зеебека измеряется в вольтах на кельвин; на практике часто используют микровольты на кельвин.\n\n"
-        "В общем случае коэффициент Зеебека зависит от температуры. Поэтому для пары проводников A и B термо-ЭДС "
+        "В общем случае коэффициент Зеебека зависит от температуры. Поэтому для термопары из проводников A и B "
+        "термо-ЭДС (при явном определении полярности $E_{AB} = \\varphi_{\\text{хол.}A} - \\varphi_{\\text{хол.}B}$ на холодных выводах при $T_c$) "
         "определяют интегрированием:"
     )
-    st.latex(r"E = \int_{T_2}^{T_1}[\alpha_B(T)-\alpha_A(T)]\,dT,")
-    st.markdown("где $\\alpha_A$ и $\\alpha_B$ — коэффициенты Зеебека соответствующих проводников.")
+    st.latex(r"E_{AB} = \int_{T_c}^{T_h}[\alpha_A(T)-\alpha_B(T)]\,dT,")
+    st.markdown(
+        "где $\\alpha_A(T)$ и $\\alpha_B(T)$ — коэффициенты Зеебека первого и второго проводников, "
+        "$T_h$ — температура горячего спая, $T_c$ — температура холодного спая (свободных концов). "
+        "При перестановке горячего и холодного спаев полярность $E_{AB}$ меняется на противоположную."
+    )
 
     render_theory_image(
         "assets/04_seebeck_graph.png",
@@ -7062,24 +7795,30 @@ def render_stage_2() -> None:
 
     st.markdown("### 2.2. Физическая причина эффекта")
     st.markdown(
-        "Физическая причина эффекта — **диффузия носителей заряда**. В нагретой части проводника электроны или "
-        "дырки обладают большей энергией и концентрацией, поэтому диффундируют к холодному концу.\n\n"
-        "На холодном конце накапливается заряд. Возникающее электрическое поле в стационарном состоянии "
-        "уравновешивает диффузионный поток. Разность потенциалов зависит от материала проводника. Поэтому в цепи "
-        "из двух разных проводников соответствующие разности потенциалов не компенсируют друг друга полностью, "
-        "и возникает итоговая термо-ЭДС.\n\n"
-        "Дополнительные вклады в термо-ЭДС дают температурная зависимость контактной разности потенциалов "
-        "и, при низких температурах, увлечение электронов фононами, движущимися от горячего конца к холодному."
+        "Физическая причина эффекта — **термодиффузия носителей заряда**. В нагретой части проводника носители заряда "
+        "(электроны или дырки) обладают большей средней тепловой энергией, поэтому в упрощённой качественной картине "
+        "преобладает диффузионный перенос от горячего участка к холодному.\n\n"
+        "В результате на холодном конце возникает зарядовый вклад (положительный для дырок, отрицательный для электронов), "
+        "а формирующееся внутреннее электрическое поле $\\vec{E}_T = \\alpha \\nabla T$ в стационарной разомкнутой цепи "
+        "уравновешивает диффузионный перенос ($J = 0$). В замкнутой равновесной цепи при одинаковой температуре контактов "
+        "контактные разности потенциалов взаимно компенсируются и сами по себе не создают тока; измеряемая термо-ЭДС "
+        "обусловлена именно градиентом температур и различием коэффициентов Зеебека $\\alpha_A(T) \\neq \\alpha_B(T)$.\n\n"
+        "Дополнительные вклады в термо-ЭДС дают температурная зависимость контактного потенциала (уровня Ферми) "
+        "и, при низких температурах, увлечение носителей фононами, движущимися от горячего конца к холодному."
     )
 
     render_carrier_diffusion_svg_figure()
 
     with st.container(border=True):
         st.markdown("#### 🔬 Интерактивная модель: диффузия носителей и контакт двух металлов")
-        st.caption("Переключайте вкладки, изменяйте градиент температур ΔT и работы выхода металлов, чтобы наблюдать формирование внутреннего поля E_T и выравнивание уровня Ферми E_F.")
+        st.caption(
+            "Вкладка 1: сравнение p- и n-полупроводников (движение частиц, условный ток J_дифф, поле E_T при J = 0). "
+            "Вкладка 2: пошаговый контакт металлов (x = 0), энергетическая диаграмма и отличие КРП от термо-ЭДС термопары."
+        )
         components.html(
             build_carrier_diffusion_lab_html(st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0])),
-            height=625,
+            height=860,
+            scrolling=True,
         )
 
     st.markdown("### 2.3. Коэффициент Зеебека и материалы")
