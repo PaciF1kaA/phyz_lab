@@ -6665,6 +6665,74 @@ def render_seebeck_experiment_svg_figure() -> None:
     )
 
 
+def render_carrier_diffusion_svg_figure() -> None:
+    """
+    Отрисовывает чистую векторную схему диффузии носителей заряда (Рисунок 4)
+    через data:image/svg+xml;base64 с правильной цветовой шкалой температур:
+    слева нагретая область (T₁) — красный, справа холодная область (T₂) — синий.
+    """
+    is_light = (st.session_state.get("theme_mode", THEME_MODE_OPTIONS[0]) == "Светлая (дневная)")
+    bg = "#ffffff" if is_light else "#161b24"
+    txt = "#0f172a" if is_light else "#eef2f6"
+    muted = "#334155" if is_light else "#cbd5e1"
+    hot_txt = "#b91c1c" if is_light else "#f87171"
+    cold_txt = "#1d4ed8" if is_light else "#60a5fa"
+    arrow_col = "#1e293b" if is_light else "#e2e8f0"
+    bar_stroke = "#334155" if is_light else "#94a3b8"
+    mid_stop = "#e2e8f0" if is_light else "#475569"
+
+    carriers = [
+        (140, 184), (195, 196), (248, 168), (302, 204),
+        (356, 174), (412, 190), (468, 166), (524, 200), (582, 180),
+    ]
+    carriers_svg = "".join(
+        f'<circle cx="{cx}" cy="{cy}" r="11.5" fill="#ffffff" stroke="#1e293b" stroke-width="1.8"/>'
+        f'<line x1="{cx - 5}" y1="{cy}" x2="{cx + 5}" y2="{cy}" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>'
+        for cx, cy in carriers
+    )
+
+    arrows_x = [(175, 250), (300, 375), (425, 500), (550, 625)]
+    arrows_svg = "".join(
+        f'<line x1="{x1}" y1="114" x2="{x2 - 8}" y2="114" stroke="{arrow_col}" stroke-width="2.6" stroke-linecap="round"/>'
+        f'<polygon points="{x2},114 {x2 - 11},108 {x2 - 11},120" fill="{arrow_col}"/>'
+        for x1, x2 in arrows_x
+    )
+
+    svg_raw = (
+        f'<svg viewBox="0 0 760 330" width="760" height="330" xmlns="http://www.w3.org/2000/svg">'
+        f'<defs>'
+        f'<linearGradient id="tempGradHotToCold" x1="0%" y1="0%" x2="100%" y2="0%">'
+        f'<stop offset="0%" stop-color="#b91c1c"/>'
+        f'<stop offset="22%" stop-color="#ef4444"/>'
+        f'<stop offset="42%" stop-color="#f89c82"/>'
+        f'<stop offset="50%" stop-color="{mid_stop}"/>'
+        f'<stop offset="58%" stop-color="#8ab8f8"/>'
+        f'<stop offset="78%" stop-color="#2563eb"/>'
+        f'<stop offset="100%" stop-color="#1e3a8a"/>'
+        f'</linearGradient>'
+        f'</defs>'
+        f'<rect x="0" y="0" width="760" height="330" rx="10" fill="{bg}"/>'
+        f'<text x="380" y="38" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="800" fill="{txt}">Диффузия носителей заряда от горячей части к холодной</text>'
+        f'<text x="175" y="84" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="{hot_txt}">Нагретая область</text>'
+        f'<text x="585" y="84" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="{cold_txt}">Холодная область</text>'
+        f'{arrows_svg}'
+        f'<rect x="90" y="132" width="580" height="106" rx="10" fill="url(#tempGradHotToCold)" stroke="{bar_stroke}" stroke-width="2.2"/>'
+        f'{carriers_svg}'
+        f'<text x="94" y="268" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="{hot_txt}">T₁ (горячий)</text>'
+        f'<text x="666" y="268" text-anchor="end" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="{cold_txt}">T₂ (холодный)</text>'
+        f'<text x="380" y="306" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="13.5" font-weight="500" fill="{muted}">На холодном конце накапливается заряд; возникающее электрическое поле уравновешивает диффузионный поток.</text>'
+        f'</svg>'
+    )
+    svg_b64 = base64.b64encode(svg_raw.encode("utf-8")).decode("ascii")
+    st.markdown(
+        f'<figure class="kip-theory-figure">'
+        f'<img src="data:image/svg+xml;base64,{svg_b64}" alt="Диффузия носителей заряда от горячей части к холодной" />'
+        f'<figcaption class="kip-theory-figcaption">Рисунок 4. Пояснение диффузии носителей заряда: общее направление движения носителей вдоль градиента температур.</figcaption>'
+        f'</figure>',
+        unsafe_allow_html=True,
+    )
+
+
 def render_thermocouple_measurement_svg_figure() -> None:
     """
     Отрисовывает чистую векторную схему измерения термо-ЭДС термопарой (Рисунок 6)
@@ -6862,10 +6930,7 @@ def render_stage_2() -> None:
         "и, при низких температурах, увлечение электронов фононами, движущимися от горячего конца к холодному."
     )
 
-    render_theory_image(
-        "assets/02_carrier_diffusion.png",
-        "Рисунок 4. Пояснение диффузии носителей заряда: общее направление движения носителей вдоль градиента температур."
-    )
+    render_carrier_diffusion_svg_figure()
 
     with st.container(border=True):
         st.markdown("#### 🔬 Интерактивная модель: диффузия носителей и контакт двух металлов")
